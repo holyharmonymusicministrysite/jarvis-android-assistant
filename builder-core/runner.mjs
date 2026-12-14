@@ -26,7 +26,7 @@ try{
  if(!claimed.task){console.log("No approved JARVIS task.");process.exit(0)}
  const task=claimed.task;id=task.id;
  const scope=parse(task.scope_json,{});
- const acceptance=parse(task.acceptance_json,[]);
+ const acceptance=parse(task.acceptance_json,[]),required=parse(task.required_checks_json,[]);
  if(!scope.include||!scope.include.length||!acceptance.length)throw Error("Task scope or acceptance criteria missing.");
  const files=[];
  const tracked=run("git",["ls-files"]).split("\n").filter(Boolean);
@@ -49,11 +49,19 @@ try{
   if(!allowed(String(file.path||""),scope)||typeof file.content!=="string"||file.content.length>80000)throw Error("Proposed file is outside scope or invalid.");
   await mkdir(dirname(file.path),{recursive:true});await writeFile(file.path,file.content,"utf8");changed.push(file.path);
  }
- const checks=[{command:"node --check sam-worker/src/index.js",args:["--check","sam-worker/src/index.js"]}];
+ const allow={
+  "node --check sam-worker/src/index.js":["node",["--check","sam-worker/src/index.js"]],
+  "node --check builder-core/runner.mjs":["node",["--check","builder-core/runner.mjs"]],
+  "python builder-core/tests/check-schema.py":["python",["builder-core/tests/check-schema.py"]],
+  "gradle --no-daemon assembleDebug":["gradle",["--no-daemon","assembleDebug"]]
+ };
+ const commands=Array.from(new Set(["node --check sam-worker/src/index.js",...required.map(String)]));
  const results=[];
- for(const item of checks){
-  try{run("node",item.args);results.push({command:item.command,exit_code:0,result:"passed",evidence:"Node syntax check passed."})}
-  catch(e){results.push({command:item.command,exit_code:1,result:"failed",evidence:String(e.stderr||e.message).slice(0,1000)})}
+ for(const command of commands){
+  const item=allow[command];
+  if(!item){results.push({command,exit_code:null,result:"not_run",evidence:"Not in the approved check allowlist."});continue}
+  try{run(item[0],item[1]);results.push({command,exit_code:0,result:"passed",evidence:"Command completed successfully."})}
+  catch(e){results.push({command,exit_code:Number.isInteger(e.status)?e.status:1,result:"failed",evidence:String(e.stderr||e.stdout||e.message).slice(0,1000)})}
  }
  if(results.some(x=>x.result!=="passed")){await call("/api/builder/agent/report","POST",{task_id:id,status:"failed",summary:"Automated checks failed.",changed_files:changed,checks:results,risks:proposal.risks,blockers:["One or more checks failed."]});process.exit(0)}
  run("git",["config","user.name","JARVIS Builder"]);run("git",["config","user.email","jarvis-builder@users.noreply.github.com"]);
