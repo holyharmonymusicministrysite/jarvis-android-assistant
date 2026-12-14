@@ -47,8 +47,8 @@ try{
   if(generatedText.startsWith("```")){generatedText=generatedText.slice(generatedText.indexOf("\n")+1);if(generatedText.endsWith("```"))generatedText=generatedText.slice(0,-3).trim()}
   const proposal=JSON.parse(generatedText);
   const changes=Array.isArray(proposal.files)?proposal.files:[];
- if(!changes.length||!Array.isArray(proposal.risks)||!Array.isArray(proposal.blockers))throw Error("Agent response did not match the required JSON contract.");
- if(proposal.blockers.length){await call("/api/builder/agent/report","POST",{task_id:id,status:"blocked",summary:proposal.summary||"Builder blocked.",risks:proposal.risks,blockers:proposal.blockers});process.exit(0)}
+  if(!Array.isArray(proposal.risks)||!Array.isArray(proposal.blockers))throw Error("Agent response did not match the required JSON contract.");
+ if(proposal.blockers.length||!changes.length){await call("/api/builder/agent/report","POST",{task_id:id,status:"blocked",summary:proposal.summary||"Builder blocked.",risks:proposal.risks,blockers:proposal.blockers});process.exit(0)}
   if(changes.length>10)throw Error("Builder proposal exceeds the 10-file limit.");
  const changed=[];
  for(const file of changes){
