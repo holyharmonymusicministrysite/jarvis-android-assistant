@@ -8,6 +8,12 @@ const ghToken=process.env.GITHUB_TOKEN||"";
 const repo=process.env.GITHUB_REPOSITORY||"";
 const run=(cmd,args)=>execFileSync(cmd,args,{encoding:"utf8",stdio:["ignore","pipe","pipe"],timeout:180000});
 const parse=(s,f)=>{try{return JSON.parse(s)}catch(e){return f}};
+function redactSecrets(text){
+ return String(text)
+  .replace(/((?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\\s*[:=]\\s*)["'][^"']{8,}["']/gi,'$1"[REDACTED]"')
+  .replace(/(?:AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,})/g,"[REDACTED]")
+  .replace(/-----BEGIN (?:RSA|OPENSSH|EC) PRIVATE KEY-----/g,"[PRIVATE KEY REDACTED]");
+}
 async function call(path,method,body){
  const r=await fetch(baseUrl+path,{method,headers:{authorization:"Bearer "+agentKey,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Worker request failed");return d;
@@ -39,7 +45,7 @@ try{
    const content=await readFile(path,"utf8").catch(e=>"");
    if(!content||content.length>=12000)continue;
    if(contextSize+content.length>150000)break;
-   files.push({path,content});contextSize+=content.length;
+   files.push({path,content:redactSecrets(content)});contextSize+=content.length;
    if(files.length>=25)break;
   }
  const generated=await call("/api/builder/agent/generate","POST",{task_id:id,files});
@@ -53,6 +59,7 @@ try{
  const changed=[];
  for(const file of changes){
   if(!allowed(String(file.path||""),scope)||typeof file.content!=="string"||file.content.length>80000)throw Error("Proposed file is outside scope or invalid.");
+  if(/(?:AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|-----BEGIN (?:RSA|OPENSSH|EC) PRIVATE KEY-----)/.test(file.content))throw Error("Generated file contains a possible credential or private key.");
   await mkdir(dirname(file.path),{recursive:true});await writeFile(file.path,file.content,"utf8");changed.push(file.path);
  }
  const allow={
