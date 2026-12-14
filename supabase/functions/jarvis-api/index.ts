@@ -10,9 +10,9 @@ const parseArray = (value: unknown, max = 30): string[] =>
 function cors(request: Request): Record<string, string> {
   const origin = request.headers.get("Origin") || "";
   const allowed = env("JARVIS_ALLOWED_ORIGIN");
-  if (!allowed || origin !== allowed) return {};
+  if (allowed && origin !== allowed) return {};
   return {
-    "access-control-allow-origin": origin,
+    "access-control-allow-origin": allowed || origin || "*",
     "access-control-allow-methods": "GET,POST,OPTIONS",
     "access-control-allow-headers": "authorization,content-type,apikey",
     "access-control-max-age": "86400",
@@ -39,7 +39,7 @@ async function authenticatedOwner(request: Request) {
   });
   if (!response.ok) return null;
   const user = await response.json();
-  if (!user?.id) return null;
+  if (!user?.id || !user.email_confirmed_at) return null;
   const profiles = await db("jarvis_profiles?id=eq." + encodeURIComponent(user.id) + "&select=role&limit=1");
   return { user, role: profiles?.[0]?.role || "member" };
 }
