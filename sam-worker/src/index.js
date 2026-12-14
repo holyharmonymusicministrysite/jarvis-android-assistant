@@ -183,7 +183,7 @@ export default {
       if (url.pathname.startsWith("/api/builder/")) {
         if (url.pathname.startsWith("/api/builder/agent/")) return await builderApi(request,env,url,headers);
         if (!(await authorized(request,env))) return json({error:"Unauthorized."},401,headers);
-        return await builderApi(request,env,url);
+        return await builderApi(request,env,url,headers);
       }
       if (url.pathname==="/api/chat" && request.method==="POST") {
         const body=await request.json(), message=String(body.message || "").trim();
