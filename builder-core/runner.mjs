@@ -33,19 +33,22 @@ try{
  const base=String(task.base_ref||"main");
  const tracked=run("git",["ls-files"]).split("\n").filter(Boolean);
   let contextSize=0;
- for(const path of tracked){
-  if(!allowed(path,scope))continue;
-  const content=await readFile(path,"utf8").catch(e=>"");
-  if(content&&content.length<12000)files.push({path,content});
-  if(files.length>=25)break;
-   contextSize+=content.length;
-   if(contextSize>=150000)break;
- }
+  const tracked=run("git",["ls-files"]).split("\n").filter(Boolean);
+  let contextSize=0;
+  for(const path of tracked){
+   if(!allowed(path,scope))continue;
+   const content=await readFile(path,"utf8").catch(e=>"");
+   if(!content||content.length>=12000)continue;
+   if(contextSize+content.length>150000)break;
+   files.push({path,content});contextSize+=content.length;
+   if(files.length>=25)break;
+  }
  run("git",["fetch","origin",base]);run("git",["checkout","-B",branch,"origin/"+base]);
  const generated=await call("/api/builder/agent/generate","POST",{task_id:id,files});
   let generatedText=String(generated.generated||"").trim();
   if(generatedText.startsWith("```")){generatedText=generatedText.slice(generatedText.indexOf("\n")+1);if(generatedText.endsWith("```"))generatedText=generatedText.slice(0,-3).trim()}
   const proposal=JSON.parse(generatedText);
+  const changes=Array.isArray(proposal.files)?proposal.files:[];
  if(!changes.length||!Array.isArray(proposal.risks)||!Array.isArray(proposal.blockers))throw Error("Agent response did not match the required JSON contract.");
  if(proposal.blockers.length){await call("/api/builder/agent/report","POST",{task_id:id,status:"blocked",summary:proposal.summary||"Builder blocked.",risks:proposal.risks,blockers:proposal.blockers});process.exit(0)}
   if(changes.length>10)throw Error("Builder proposal exceeds the 10-file limit.");
