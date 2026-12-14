@@ -1,0 +1,35 @@
+name: JARVIS Builder Agent
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: jarvis-builder-agent
+  cancel-in-progress: false
+
+jobs:
+  execute-one-approved-task:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run one approved JARVIS task
+        env:
+          JARVIS_WORKER_URL: ${{ secrets.JARVIS_WORKER_URL }}
+          JARVIS_AGENT_KEY: ${{ secrets.JARVIS_AGENT_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node builder-core/runner.mjs
