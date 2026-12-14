@@ -47,21 +47,21 @@ async function builderApi(request, env, url) {
     const rows=await env.DB.prepare("SELECT id,title,objective,status,assigned_agent,base_ref,branch_name,commit_sha,pull_request_url,summary,created_at,updated_at,approved_at,completed_at FROM builder_tasks ORDER BY created_at DESC LIMIT 100").all();
     return json({items:rows.results||[]});
   }
-  const detail=path.match(/^\\/api\\/builder\\/tasks\\/([a-f0-9-]+)$/i);
+  const detail=path.match(new RegExp("^/api/builder/tasks/([a-f0-9-]+)$","i"));
   if (detail && request.method==="GET") {
     const row=await env.DB.prepare("SELECT * FROM builder_tasks WHERE id=?").bind(detail[1]).first();
     if (!row) return json({error:"Task not found."},404);
     const events=await env.DB.prepare("SELECT actor,event_type,detail_json,created_at FROM builder_task_events WHERE task_id=? ORDER BY id ASC").bind(detail[1]).all();
     return json({task:row,events:events.results||[]});
   }
-  const approve=path.match(/^\\/api\\/builder\\/tasks\\/([a-f0-9-]+)\\/approve$/i);
+  const approve=path.match(new RegExp("^/api/builder/tasks/([a-f0-9-]+)/approve$","i"));
   if (approve && request.method==="POST") {
     const result=await env.DB.prepare("UPDATE builder_tasks SET status='approved',approved_at=datetime('now'),updated_at=datetime('now') WHERE id=? AND status='pending_approval'").bind(approve[1]).run();
     if (!result.meta?.changes) return json({error:"Task not found or not awaiting approval."},409);
     await builderEvent(env,approve[1],"owner","task_approved");
     return json({ok:true,id:approve[1],status:"approved"});
   }
-  const cancel=path.match(/^\\/api\\/builder\\/tasks\\/([a-f0-9-]+)\\/cancel$/i);
+  const cancel=path.match(new RegExp("^/api/builder/tasks/([a-f0-9-]+)/cancel$","i"));
   if (cancel && request.method==="POST") {
     const result=await env.DB.prepare("UPDATE builder_tasks SET status='cancelled',updated_at=datetime('now') WHERE id=? AND status IN ('pending_approval','approved','queued','blocked','failed')").bind(cancel[1]).run();
     if (!result.meta?.changes) return json({error:"Task not found or cannot be cancelled in its current state."},409);
@@ -92,7 +92,7 @@ async function builderApi(request, env, url) {
     const risks=parseArray(body.risks,30), blockers=parseArray(body.blockers,30);
     const branch=String(body.branch||"").slice(0,200), commit=String(body.commit_sha||"").slice(0,80);
     const pr=String(body.pull_request_url||"").slice(0,500);
-    if (pr && !/^https:\\/\\/github\\.com\\/[^\\s]+\\/pull\\/\\d+\\/?$/.test(pr)) return json({error:"pull_request_url must be a GitHub pull request URL."},400);
+    if (pr) { let parsed; try { parsed=new URL(pr); } catch (_) { return json({error:"Invalid pull request URL."},400); } if (parsed.protocol!=="https:" || parsed.hostname!=="github.com" || !/^\\/[^/]+\\/[^/]+\\/pull\\/\\d+\\/?$/.test(parsed.pathname)) return json({error:"pull_request_url must be a GitHub pull request URL."},400); }
     await env.DB.prepare("UPDATE builder_tasks SET status=?,summary=?,risks_json=?,blockers_json=?,branch_name=?,commit_sha=?,pull_request_url=?,updated_at=datetime('now'),completed_at=CASE WHEN ?='completed' THEN datetime('now') ELSE NULL END WHERE id=? AND status='running'")
       .bind(status,summary,JSON.stringify(risks),JSON.stringify(blockers),branch||null,commit||null,pr||null,status,id).run();
     await builderEvent(env,id,task.assigned_agent||"builder-agent","agent_report",{status,summary,risks,blockers,branch,commit_sha:commit,pull_request_url:pr});
@@ -173,7 +173,7 @@ export default {
     if (request.method==="OPTIONS") return new Response(null,{status:204,headers});
     if (url.pathname==="/webhook") return webhook(request,env);
     if (url.pathname==="/health") return json({ok:true,service:"sam-operator-api",ai:!!env.AI,database:!!env.DB,whatsapp:!!(env.WHATSAPP_TOKEN&&env.WHATSAPP_PHONE_NUMBER_ID)},200,headers);
-    if (url.pathname.startsWith("/api/") && !(await authorized(request,env))) return json({error:"Unauthorized. Configure your SAM owner key."},401,headers);
+    if (url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/builder/agent/") && !(await authorized(request,env))) return json({error:"Unauthorized. Configure your JARVIS owner key."},401,headers);
     try {
       if (url.pathname.startsWith("/api/builder/")) {
         if (url.pathname.startsWith("/api/builder/agent/")) return await builderApi(request,env,url);
