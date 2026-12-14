@@ -1,0 +1,4 @@
+project_id = "jarvis-project-ref"
+
+[functions.jarvis-api]
+verify_jwt = false

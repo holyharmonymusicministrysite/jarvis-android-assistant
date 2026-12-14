@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname, posix } from "node:path";
 
-const baseUrl=(process.env.JARVIS_WORKER_URL||"").replace(/\/+$/,"");
+const baseUrl=(process.env.JARVIS_API_URL||process.env.JARVIS_WORKER_URL||"").replace(/\/+$/,"");
 const agentKey=process.env.JARVIS_AGENT_KEY||"";
 const ghToken=process.env.GITHUB_TOKEN||"";
 const repo=process.env.GITHUB_REPOSITORY||"";
@@ -31,8 +31,8 @@ try{
  const claimed=await call("/api/builder/agent/claim","POST",{agent:"jarvis-builder"});
  if(!claimed.task){console.log("No approved JARVIS task.");process.exit(0)}
  const task=claimed.task;id=task.id;
- const scope=parse(task.scope_json,{});
- const acceptance=parse(task.acceptance_json,[]),required=parse(task.required_checks_json,[]);
+ const scope=parse(task.scope_json,task.scope||{});
+ const acceptance=parse(task.acceptance_json,task.acceptance_criteria||[]),required=parse(task.required_checks_json,task.required_checks||[]);
  if(!scope.include||!scope.include.length||!acceptance.length)throw Error("Task scope or acceptance criteria missing.");
  const files=[];
  const branch="jarvis/task-"+id.slice(0,8);
@@ -67,8 +67,9 @@ try{
   "node --check sam-web/app.js":["node",["--check","sam-web/app.js"]],
   "node --check builder-core/runner.mjs":["node",["--check","builder-core/runner.mjs"]],
   "python builder-core/tests/check-schema.py":["python",["builder-core/tests/check-schema.py"]],
+  "python builder-core/tests/check-supabase.py":["python",["builder-core/tests/check-supabase.py"]],
  };
- const commands=Array.from(new Set(["node --check sam-worker/src/index.js","node --check sam-web/app.js",...required.map(String)]));
+ const commands=Array.from(new Set(["node --check sam-worker/src/index.js","node --check sam-web/app.js","python builder-core/tests/check-supabase.py",...required.map(String)]));
  const results=[];
  for(const command of commands){
   const item=allow[command];

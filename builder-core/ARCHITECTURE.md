@@ -18,12 +18,17 @@ Builder Core lives inside this repository at `builder-core/`. It works with the 
 
 ## Trust boundaries
 
-- Cloudflare Worker: authenticated task API and durable coordination.
-- D1: task state and append-only event history.
+- Supabase Edge Function: authenticated task API.
+- Supabase Postgres: task state and append-only event history, with RLS enabled and direct client access revoked.
+- AI provider: optional, independently configured; task storage and approvals do not require model inference.
 - GitHub Actions: ephemeral execution environment; no unrestricted production access.
 - AI provider: generates plans and code but is not itself trusted to approve actions.
 - GitHub repository: source of truth for branches, commits, checks, and pull requests.
 - Owner: final authority for sensitive actions.
+
+## Current backend
+
+The primary Builder Core backend is Supabase Postgres plus the `jarvis-api` Edge Function. The previous Cloudflare Worker and D1 implementation remain in the repository for rollback and for legacy features that have not yet migrated.
 
 ## Planned components
 

@@ -31,7 +31,7 @@ jobs:
         run: node --check builder-core/runner.mjs
       - name: Run one approved JARVIS task
         env:
-          JARVIS_WORKER_URL: ${{ secrets.JARVIS_WORKER_URL }}
+          JARVIS_API_URL: ${{ secrets.JARVIS_API_URL || secrets.JARVIS_WORKER_URL }}
           JARVIS_AGENT_KEY: ${{ secrets.JARVIS_AGENT_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
