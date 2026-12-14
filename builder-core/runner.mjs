@@ -82,6 +82,8 @@ try{
  const sha=run("git",["rev-parse","HEAD"]).trim();
  const prResponse=await fetch("https://api.github.com/repos/"+repo+"/pulls",{method:"POST",headers:{authorization:"Bearer "+ghToken,accept:"application/vnd.github+json","content-type":"application/json"},body:JSON.stringify({title:"JARVIS Builder: "+task.title,head:branch,base,draft:true,body:"Automated changes for review. No merge or deployment was performed."})});
  const pr=await prResponse.json();if(!prResponse.ok)throw Error(pr.message||"Could not create pull request.");
+ const ciResponse=await fetch("https://api.github.com/repos/"+repo+"/actions/workflows/jarvis-builder-checks.yml/dispatches",{method:"POST",headers:{authorization:"Bearer "+ghToken,accept:"application/vnd.github+json","content-type":"application/json"},body:JSON.stringify({ref:branch})});
+ if(!ciResponse.ok)risks.push("Could not dispatch the independent GitHub Actions check; inspect the repository Actions tab.");
  await call("/api/builder/agent/report","POST",{task_id:id,status:"completed",summary:proposal.summary||"Changes prepared for review.",branch,commit_sha:sha,pull_request_url:pr.html_url,changed_files:changed,checks:results,risks:proposal.risks,blockers:[]});
  console.log("JARVIS Builder completed "+id+" "+pr.html_url);
 }catch(e){
