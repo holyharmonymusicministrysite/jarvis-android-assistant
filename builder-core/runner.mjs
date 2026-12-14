@@ -10,7 +10,7 @@ const run=(cmd,args)=>execFileSync(cmd,args,{encoding:"utf8",stdio:["ignore","pi
 const parse=(s,f)=>{try{return JSON.parse(s)}catch(e){return f}};
 function redactSecrets(text){
  return String(text)
-  .replace(/((?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\\s*[:=]\\s*)["'][^"']{8,}["']/gi,'$1"[REDACTED]"')
+  .replace(/((?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*)["'][^"']{8,}["']/gi,'$1"[REDACTED]"')
   .replace(/(?:AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,})/g,"[REDACTED]")
   .replace(/-----BEGIN (?:RSA|OPENSSH|EC) PRIVATE KEY-----/g,"[PRIVATE KEY REDACTED]");
 }
