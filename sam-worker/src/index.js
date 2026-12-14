@@ -91,6 +91,13 @@ async function builderApi(request, env, url, headers={}) {
     if (!task || task.status!=="running") return respond({error:"Task is not currently running."},409);
     const summary=String(body.summary||"").slice(0,5000);
     const risks=parseArray(body.risks,30), blockers=parseArray(body.blockers,30);
+    const changedFiles=parseArray(body.changed_files,100);
+    const checks=Array.isArray(body.checks)?body.checks.slice(0,30).map(x=>({
+      command:String(x?.command||"").slice(0,300),
+      exit_code:Number.isInteger(x?.exit_code)?x.exit_code:null,
+      result:["passed","failed","not_run"].includes(x?.result)?x.result:"not_run",
+      evidence:String(x?.evidence||"").slice(0,1500)
+    })):[ ];
     const branch=String(body.branch||"").slice(0,200), commit=String(body.commit_sha||"").slice(0,80);
     const pr=String(body.pull_request_url||"").slice(0,500);
     if (pr) {
@@ -99,9 +106,9 @@ async function builderApi(request, env, url, headers={}) {
       if (parsed.protocol!=="https:" || parsed.hostname!=="github.com" || parts.length!==4 || parts[2]!=="pull" || !/^\d+$/.test(parts[3]))
         return respond({error:"pull_request_url must be a GitHub pull request URL."},400);
     }
-    await env.DB.prepare("UPDATE builder_tasks SET status=?,summary=?,risks_json=?,blockers_json=?,branch_name=?,commit_sha=?,pull_request_url=?,updated_at=datetime('now'),completed_at=CASE WHEN ?='completed' THEN datetime('now') ELSE NULL END WHERE id=? AND status='running'")
-      .bind(status,summary,JSON.stringify(risks),JSON.stringify(blockers),branch||null,commit||null,pr||null,status,id).run();
-    await builderEvent(env,id,task.assigned_agent||"builder-agent","agent_report",{status,summary,risks,blockers,branch,commit_sha:commit,pull_request_url:pr});
+    await env.DB.prepare("UPDATE builder_tasks SET status=?,summary=?,risks_json=?,blockers_json=?,changed_files_json=?,checks_json=?,branch_name=?,commit_sha=?,pull_request_url=?,updated_at=datetime('now'),completed_at=CASE WHEN ?='completed' THEN datetime('now') ELSE NULL END WHERE id=? AND status='running'")
+      .bind(status,summary,JSON.stringify(risks),JSON.stringify(blockers),JSON.stringify(changedFiles),JSON.stringify(checks),branch||null,commit||null,pr||null,status,id).run();
+    await builderEvent(env,id,task.assigned_agent||"builder-agent","agent_report",{status,summary,risks,blockers,changed_files:changedFiles,checks,branch,commit_sha:commit,pull_request_url:pr});
     return respond({ok:true,id,status});
   }
   return respond({error:"Builder route not found."},404);
