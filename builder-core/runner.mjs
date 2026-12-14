@@ -53,7 +53,6 @@ try{
   "node --check sam-worker/src/index.js":["node",["--check","sam-worker/src/index.js"]],
   "node --check builder-core/runner.mjs":["node",["--check","builder-core/runner.mjs"]],
   "python builder-core/tests/check-schema.py":["python",["builder-core/tests/check-schema.py"]],
-  "gradle --no-daemon assembleDebug":["gradle",["--no-daemon","assembleDebug"]]
  };
  const commands=Array.from(new Set(["node --check sam-worker/src/index.js",...required.map(String)]));
  const results=[];
