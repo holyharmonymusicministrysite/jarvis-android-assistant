@@ -86,6 +86,6 @@ The Builder Core task API is being added inside this same repository. Migration 
 
 Owner routes use `SAM_OWNER_KEY`. Agent routes use a separate Cloudflare Worker secret named `JARVIS_AGENT_KEY`. Do not put either key in GitHub source, frontend JavaScript, task descriptions, or logs.
 
-**Execution is not enabled yet.** The task API and reporting contract are the coordination foundation. A restricted GitHub Actions runner and an approved AI provider connection still need to be implemented and configured. Do not mark a task completed until a runner has actually edited files and recorded real test evidence.
+**The runner is implemented but not live yet.** It uses the existing Workers AI binding and a restricted GitHub Actions workflow. It remains inactive until this PR is merged, the Worker is deployed with migration 0002, Workers AI is enabled, and the Actions secrets are configured. It only handles owner-approved tasks, edits scoped files, runs allowlisted checks, and opens draft pull requests. It does not merge or deploy.
 
 Before deployment, replace the D1 database ID placeholder in `wrangler.toml`, apply migrations, and configure the Worker secrets in the Cloudflare dashboard. The repository's deploy workflow requires the Cloudflare GitHub Actions secrets described above.
