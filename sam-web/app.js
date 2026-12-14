@@ -60,7 +60,7 @@ async function builderRequest(path,method='GET',body){
  if(!response.ok)throw Error(data.error||'Builder API request failed ('+response.status+').');
  return data;
 }
-function parseList(value){try{const x=JSON.parse(value||'[]');return Array.isArray(x)?x:[]}catch{return[]}}
+function parseList(value){if(Array.isArray(value))return value;try{const x=JSON.parse(value||'[]');return Array.isArray(x)?x:[]}catch{return[]}}
 function renderBuilderTasks(items){
  const el=$('#builderTaskList');
  if(!items.length){el.innerHTML='<div class="empty">No Builder tasks yet. Create the first task above.</div>';return}
