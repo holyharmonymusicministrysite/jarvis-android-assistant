@@ -8,6 +8,7 @@ on:
     paths:
       - "sam-worker/**"
       - "builder-core/**"
+      - "sam-web/**"
       - ".github/workflows/jarvis-builder-checks.yml"
   pull_request:
     branches: [main]
