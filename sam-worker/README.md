@@ -71,3 +71,21 @@ The API authenticates website calls with a private owner key, verifies Meta webh
 - `Invalid signature`: check `META_APP_SECRET` and webhook delivery.
 - WhatsApp send failure: check token, phone-number ID, recipient opt-in, account quality, and 24-hour/template rules.
 - AI failure: check Workers AI is enabled and the daily free neuron quota has not been exhausted.
+
+## JARVIS Builder Core (foundation in progress)
+
+The Builder Core task API is being added inside this same repository. Migration `0002_builder_core.sql` creates durable task records and an event history. The Worker exposes:
+
+- `POST /api/builder/tasks` — create a task; it begins as `pending_approval`.
+- `GET /api/builder/tasks` — list tasks.
+- `GET /api/builder/tasks/{id}` — inspect a task and its event history.
+- `POST /api/builder/tasks/{id}/approve` — owner approval.
+- `POST /api/builder/tasks/{id}/cancel` — cancel work that has not started.
+- `POST /api/builder/agent/claim` — authenticated builder agent claims an approved task.
+- `POST /api/builder/agent/report` — authenticated agent returns status, changed files, checks, risks and blockers.
+
+Owner routes use `SAM_OWNER_KEY`. Agent routes use a separate Cloudflare Worker secret named `JARVIS_AGENT_KEY`. Do not put either key in GitHub source, frontend JavaScript, task descriptions, or logs.
+
+**Execution is not enabled yet.** The task API and reporting contract are the coordination foundation. A restricted GitHub Actions runner and an approved AI provider connection still need to be implemented and configured. Do not mark a task completed until a runner has actually edited files and recorded real test evidence.
+
+Before deployment, replace the D1 database ID placeholder in `wrangler.toml`, apply migrations, and configure the Worker secrets in the Cloudflare dashboard. The repository's deploy workflow requires the Cloudflare GitHub Actions secrets described above.
