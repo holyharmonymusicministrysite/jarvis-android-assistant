@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname, posix } from "node:path";
 
-const baseUrl=(process.env.JARVIS_WORKER_URL||"").replace(/\/+$/,"");
+const baseUrl=(process.env.JARVIS_API_URL||process.env.JARVIS_WORKER_URL||"").replace(/\/+$/,"");
 const agentKey=process.env.JARVIS_AGENT_KEY||"";
 const ghToken=process.env.GITHUB_TOKEN||"";
 const repo=process.env.GITHUB_REPOSITORY||"";
@@ -66,7 +66,7 @@ try{
   "node --check sam-worker/src/index.js":["node",["--check","sam-worker/src/index.js"]],
   "node --check sam-web/app.js":["node",["--check","sam-web/app.js"]],
   "node --check builder-core/runner.mjs":["node",["--check","builder-core/runner.mjs"]],
-  "python builder-core/tests/check-schema.py":["python",["builder-core/tests/check-schema.py"]],
+  "python builder-core/tests/check-schema.py":["python",["builder-core/tests/check-schema.py"]],\n  "python builder-core/tests/check-supabase.py":["python",["builder-core/tests/check-supabase.py"]],
  };
  const commands=Array.from(new Set(["node --check sam-worker/src/index.js","node --check sam-web/app.js",...required.map(String)]));
  const results=[];
