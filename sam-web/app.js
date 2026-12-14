@@ -6,7 +6,7 @@ let currentUser=null;
 let currentProfile=null;
 const SUPABASE_URL='https://kxbcylxmgqgwgadjvbzv.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_MfRmODPJo1hQASY7UMKwfQ_cRH8q5oQ';
-const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const supabaseClient=window.supabase?.createClient?window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY):null;
 function load(){try{return {...{notes:[],records:[],tasks:[],messages:[],settings:{apiUrl:'',apiKey:''}},...JSON.parse(localStorage.getItem(KEY))}}catch{return{notes:[],records:[],tasks:[],messages:[],settings:{apiUrl:'',apiKey:''}}}}
 function save(){localStorage.setItem(KEY,JSON.stringify(state));renderAll()}
 
@@ -40,23 +40,28 @@ function deactivateUser(){
 let authMode='signin';
 function setAuthMode(mode){
  authMode=mode;
- const signup=mode==='signup';
- $('#authHeading').textContent=signup?'Create your JARVIS account':'Welcome back';
- $('#authDescription').textContent=signup?'Register with your email to create a private JARVIS workspace.':'Sign in to open your private JARVIS workspace.';
+ const signup=mode==='signup',reset=mode==='reset';
+ $('#authHeading').textContent=signup?'Create your JARVIS account':reset?'Choose a new password':'Welcome back';
+ $('#authDescription').textContent=signup?'Register with your email to create a private JARVIS workspace.':reset?'Set a new password for your JARVIS account.':'Sign in to open your private JARVIS workspace.';
  $('#authNameField').hidden=!signup;
+ $('#authEmailField').hidden=reset;
  $('#authName').required=signup;
- $('#authPassword').autocomplete=signup?'new-password':'current-password';
- $('#authSubmit').textContent=signup?'Create account':'Sign in securely';
+ $('#authPassword').autocomplete=signup||reset?'new-password':'current-password';
+ $('#authPassword').placeholder=reset?'Enter your new password':'At least 8 characters';
+ $('#authSubmit').textContent=signup?'Create account':reset?'Update password':'Sign in securely';
+ $('#authModeToggle').hidden=reset;
  $('#authModeToggle').textContent=signup?'I already have an account':'Create an account';
- $('#authForgot').hidden=signup;
+ $('#authForgot').hidden=signup||reset;
 }
 async function initAuth(){
  showAuth('Checking your secure JARVIS session…');
  if(!window.supabase?.createClient){showAuth('Supabase client could not load. Refresh this page when you have internet access.');return}
+ if(!supabaseClient){showAuth('Supabase client could not load. Refresh this page when you have internet access.');return}
  const {data,error}=await supabaseClient.auth.getSession();
  if(error){showAuth('Session check failed: '+error.message);return}
  if(data.session?.user)await activateUser(data.session.user);else showAuth('Sign in or create an account to access JARVIS.');
  supabaseClient.auth.onAuthStateChange((event,session)=>{
+  if(event==='PASSWORD_RECOVERY'){setAuthMode('reset');showAuth('Enter a new password to finish account recovery.');return}
   if(event==='SIGNED_OUT'||!session?.user){deactivateUser();return}
   if(event==='SIGNED_IN')void activateUser(session.user);
  });
@@ -73,13 +78,19 @@ $('#authForm').onsubmit=async e=>{
    if(error)throw error;
    if(data.session?.user)await activateUser(data.session.user);
    else $('#authStatus').textContent='Account created. Check your email for the verification link, then return here to sign in.';
+  }else if(authMode==='reset'){
+   const {error}=await supabaseClient.auth.updateUser({password});
+   if(error)throw error;
+   await supabaseClient.auth.signOut();
+   setAuthMode('signin');
+   $('#authStatus').textContent='Password updated. Sign in with your new password.';
   }else{
    const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
    if(error)throw error;
    await activateUser(data.user);
   }
  }catch(err){$('#authStatus').textContent=err.message||'Authentication failed.'}
- finally{button.disabled=false;button.textContent=authMode==='signup'?'Create account':'Sign in securely'}
+ finally{button.disabled=false;button.textContent=authMode==='signup'?'Create account':authMode==='reset'?'Update password':'Sign in securely'}
 };
 $('#authModeToggle').onclick=()=>setAuthMode(authMode==='signin'?'signup':'signin');
 $('#authForgot').onclick=async()=>{
