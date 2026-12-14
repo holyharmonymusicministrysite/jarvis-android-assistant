@@ -45,7 +45,7 @@ async function builderApi(request, env, url, headers={}) {
     return respond({ok:true,task:{id,title,objective,status:"pending_approval",base_ref:baseRef,scope:{include,exclude},acceptance_criteria:acceptance,required_checks:checks}},201);
   }
   if (path==="/api/builder/tasks" && request.method==="GET") {
-    const rows=await env.DB.prepare("SELECT id,title,objective,status,assigned_agent,base_ref,branch_name,commit_sha,pull_request_url,summary,created_at,updated_at,approved_at,completed_at FROM builder_tasks ORDER BY created_at DESC LIMIT 100").all();
+    const rows=await env.DB.prepare("SELECT id,title,objective,status,assigned_agent,base_ref,branch_name,commit_sha,pull_request_url,summary,risks_json,blockers_json,changed_files_json,checks_json,created_at,updated_at,approved_at,completed_at FROM builder_tasks ORDER BY created_at DESC LIMIT 100").all();
     return respond({items:rows.results||[]});
   }
   const detail=path.match(new RegExp("^/api/builder/tasks/([a-f0-9-]+)$","i"));
