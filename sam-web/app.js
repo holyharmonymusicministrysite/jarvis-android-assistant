@@ -1,9 +1,98 @@
-(() => {
+(async () => {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const KEY='sam.operator.workspace.v1';
-const state=load();
+let KEY='sam.operator.workspace.v1';
+let state=load();
+let currentUser=null;
+let currentProfile=null;
+const SUPABASE_URL='https://kxbcylxmgqgwgadjvbzv.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_MfRmODPJo1hQASY7UMKwfQ_cRH8q5oQ';
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 function load(){try{return {...{notes:[],records:[],tasks:[],messages:[],settings:{apiUrl:'',apiKey:''}},...JSON.parse(localStorage.getItem(KEY))}}catch{return{notes:[],records:[],tasks:[],messages:[],settings:{apiUrl:'',apiKey:''}}}}
 function save(){localStorage.setItem(KEY,JSON.stringify(state));renderAll()}
+
+function showAuth(message){$('#authGate').hidden=false;$('#appShell').hidden=true;if(message)$('#authStatus').textContent=message}
+async function activateUser(user){
+ if(!user)return;
+ if(currentUser?.id===user.id&& !$('#appShell').hidden)return;
+ currentUser=user;
+ const legacyKey='sam.operator.workspace.v1';
+ KEY=legacyKey+':'+user.id;
+ if(!localStorage.getItem(KEY)&&localStorage.getItem(legacyKey))localStorage.setItem(KEY,localStorage.getItem(legacyKey));
+ state=load();
+ currentProfile=null;
+ try{
+  const {data}=await supabaseClient.from('jarvis_profiles').select('display_name,role').eq('id',user.id).maybeSingle();
+  currentProfile=data||null;
+ }catch(e){console.warn('Could not load JARVIS profile',e)}
+ $('#authGate').hidden=true;
+ $('#appShell').hidden=false;
+ $('#userInfo').textContent=(currentProfile?.display_name||user.email||'Account')+' · '+(currentProfile?.role||'member');
+ $('#apiUrl').value=state.settings.apiUrl||'';
+ $('#apiKey').value=state.settings.apiKey||'';
+ renderAll();renderChat();
+}
+function deactivateUser(){
+ currentUser=null;currentProfile=null;
+ $('#appShell').hidden=true;
+ $('#authGate').hidden=false;
+ $('#userInfo').textContent='';
+}
+let authMode='signin';
+function setAuthMode(mode){
+ authMode=mode;
+ const signup=mode==='signup';
+ $('#authHeading').textContent=signup?'Create your JARVIS account':'Welcome back';
+ $('#authDescription').textContent=signup?'Register with your email to create a private JARVIS workspace.':'Sign in to open your private JARVIS workspace.';
+ $('#authNameField').hidden=!signup;
+ $('#authName').required=signup;
+ $('#authPassword').autocomplete=signup?'new-password':'current-password';
+ $('#authSubmit').textContent=signup?'Create account':'Sign in securely';
+ $('#authModeToggle').textContent=signup?'I already have an account':'Create an account';
+ $('#authForgot').hidden=signup;
+}
+async function initAuth(){
+ showAuth('Checking your secure JARVIS session…');
+ if(!window.supabase?.createClient){showAuth('Supabase client could not load. Refresh this page when you have internet access.');return}
+ const {data,error}=await supabaseClient.auth.getSession();
+ if(error){showAuth('Session check failed: '+error.message);return}
+ if(data.session?.user)await activateUser(data.session.user);else showAuth('Sign in or create an account to access JARVIS.');
+ supabaseClient.auth.onAuthStateChange((event,session)=>{
+  if(event==='SIGNED_OUT'||!session?.user){deactivateUser();return}
+  if(event==='SIGNED_IN')void activateUser(session.user);
+ });
+}
+$('#authForm').onsubmit=async e=>{
+ e.preventDefault();
+ const email=$('#authEmail').value.trim();
+ const password=$('#authPassword').value;
+ const button=$('#authSubmit');
+ button.disabled=true;button.textContent=authMode==='signup'?'Creating account…':'Signing in…';
+ try{
+  if(authMode==='signup'){
+   const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{full_name:$('#authName').value.trim()}}});
+   if(error)throw error;
+   if(data.session?.user)await activateUser(data.session.user);
+   else $('#authStatus').textContent='Account created. Check your email for the verification link, then return here to sign in.';
+  }else{
+   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   await activateUser(data.user);
+  }
+ }catch(err){$('#authStatus').textContent=err.message||'Authentication failed.'}
+ finally{button.disabled=false;button.textContent=authMode==='signup'?'Create account':'Sign in securely'}
+};
+$('#authModeToggle').onclick=()=>setAuthMode(authMode==='signin'?'signup':'signin');
+$('#authForgot').onclick=async()=>{
+ const email=$('#authEmail').value.trim();
+ if(!email){$('#authStatus').textContent='Enter your email address first.';return}
+ const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+ $('#authStatus').textContent=error?'Password reset failed: '+error.message:'If this email is registered, a password reset link has been sent.';
+};
+$('#signOutBtn').onclick=async()=>{
+ const {error}=await supabaseClient.auth.signOut();
+ if(error)toast('Sign out failed: '+error.message);
+};
+
 function id(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -102,7 +191,7 @@ $('#builderForm').onsubmit=async e=>{
 };
 $('#refreshBuilder').onclick=loadBuilderTasks;
 
-function view(name){$$('.view').forEach(v=>v.classList.toggle('active',v.id===name+'View'));$$('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('#viewTitle').textContent=({chat:'Command centre',tasks:'Task approvals',memory:'Memory & notes',business:'Business desk',connections:'Connections & WhatsApp',files:'Files & exports',builder:'JARVIS Builder'})[name];$('#sidebar').classList.remove('open');if(name==='builder')loadBuilderTasks()}
+function view(name){if(!currentUser)return;$('.view').forEach(v=>v.classList.toggle('active',v.id===name+'View'));$$('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('#viewTitle').textContent=({chat:'Command centre',tasks:'Task approvals',memory:'Memory & notes',business:'Business desk',connections:'Connections & WhatsApp',files:'Files & exports',builder:'JARVIS Builder'})[name];$('#sidebar').classList.remove('open');if(name==='builder')loadBuilderTasks()}
 $$('.nav').forEach(b=>b.onclick=()=>view(b.dataset.view));$('#menuBtn').onclick=()=>$('#sidebar').classList.toggle('open');$('#newChat').onclick=()=>{state.messages=[];save();renderChat();view('chat')};
 $('#composer').onsubmit=e=>{e.preventDefault();const p=$('#prompt');send(p.value);p.value=''};
 $$('.suggestion').forEach(b=>b.onclick=()=>send(b.dataset.prompt));
@@ -114,5 +203,6 @@ $('#filePicker').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#f
 $('#voiceBtn').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast('Voice input is not supported in this browser');return}const r=new SR();r.lang='en-KE';r.interimResults=false;r.onresult=e=>{$('#prompt').value=e.results[0][0].transcript;$('#prompt').focus()};r.onerror=()=>toast('Voice input failed. Check microphone permission.');r.start()};
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 let installPrompt;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('#installBtn').classList.remove('hidden')});$('#installBtn').onclick=async()=>{if(installPrompt){installPrompt.prompt();installPrompt=null}else toast('Use your browser menu and choose Install app')};
-renderAll();renderChat();
+setAuthMode('signin');
+await initAuth();
 })();
