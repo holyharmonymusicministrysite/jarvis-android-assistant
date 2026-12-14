@@ -26,6 +26,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Validate runner syntax
+        run: node --check builder-core/runner.mjs
       - name: Run one approved JARVIS task
         env:
           JARVIS_WORKER_URL: ${{ secrets.JARVIS_WORKER_URL }}
