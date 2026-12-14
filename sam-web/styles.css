@@ -24,3 +24,5 @@
 .auth-status{min-height:36px;margin:17px 0 0;color:var(--muted);font-size:11px;line-height:1.5}
 .user-info{color:#b9c9dd;font:10px 'DM Mono';max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:650px){.auth-card{padding:23px}.user-info{display:none}.top-right{gap:6px}}
+
+.auth-form [hidden],.auth-links [hidden]{display:none!important}
