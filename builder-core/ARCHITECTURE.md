@@ -29,7 +29,7 @@ Builder Core lives inside this repository at `builder-core/`. It works with the 
 
 - Task API: create, list, inspect, approve, cancel, and report tasks.
 - Agent protocol: structured task request and structured completion report.
-- Runner: validates task state, checks out the approved base, limits paths, executes tests, and uploads evidence.
+- Runner (implemented): validates task state, checks out the approved base, limits paths, requests model-generated edits, runs allowlisted checks, opens a draft PR, and submits evidence.
 - Reviewer: validates scope, diffs, tests, and security risks.
 - Dashboard: displays task owner, assigned agent, state, changed files, reports, and blockers.
 
