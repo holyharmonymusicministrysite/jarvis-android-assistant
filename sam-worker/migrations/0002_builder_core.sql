@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS builder_tasks (
   summary TEXT,
   risks_json TEXT NOT NULL DEFAULT '[]',
   blockers_json TEXT NOT NULL DEFAULT '[]',
+  changed_files_json TEXT NOT NULL DEFAULT '[]',
+  checks_json TEXT NOT NULL DEFAULT '[]',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   approved_at TEXT,
