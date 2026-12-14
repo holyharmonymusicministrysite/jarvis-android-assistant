@@ -31,8 +31,7 @@ try{
  const files=[];
  const branch="jarvis/task-"+id.slice(0,8);
  const base=String(task.base_ref||"main");
- const tracked=run("git",["ls-files"]).split("\n").filter(Boolean);
-  let contextSize=0;
+  run("git",["fetch","origin",base]);run("git",["checkout","-B",branch,"origin/"+base]);
   const tracked=run("git",["ls-files"]).split("\n").filter(Boolean);
   let contextSize=0;
   for(const path of tracked){
@@ -43,7 +42,6 @@ try{
    files.push({path,content});contextSize+=content.length;
    if(files.length>=25)break;
   }
- run("git",["fetch","origin",base]);run("git",["checkout","-B",branch,"origin/"+base]);
  const generated=await call("/api/builder/agent/generate","POST",{task_id:id,files});
   let generatedText=String(generated.generated||"").trim();
   if(generatedText.startsWith("```")){generatedText=generatedText.slice(generatedText.indexOf("\n")+1);if(generatedText.endsWith("```"))generatedText=generatedText.slice(0,-3).trim()}
