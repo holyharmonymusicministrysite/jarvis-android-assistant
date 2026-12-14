@@ -8,7 +8,7 @@ const cors = (request, env) => {
 const json = (data, status=200, headers={}) => new Response(JSON.stringify(data), {status,headers:{...JSON_HEADERS,...headers}});
 const digits = value => String(value || "").replace(/\D/g,"");
 async function authorizedWithSecret(request, secret) {
-  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i,"");
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i,"");
   if (!secret || !token) return false;
   const a = new TextEncoder().encode(token), b = new TextEncoder().encode(secret);
   if (a.length !== b.length) return false;
@@ -25,7 +25,7 @@ async function builderEvent(env, taskId, actor, eventType, detail={}) {
 }
 const parseArray = (value, max=30) => Array.isArray(value) ? value.filter(x=>typeof x==="string").slice(0,max) : [];
 async function builderApi(request, env, url) {
-  if (!env.DB) return json({error:"Builder Core database is not connected."},503);
+  if (!env.DB) return respond({error:"Builder Core database is not connected."},503);
   const path=url.pathname;
   if (path==="/api/builder/tasks" && request.method==="POST") {
     const body=await request.json();
@@ -35,70 +35,75 @@ async function builderApi(request, env, url) {
     const acceptance=parseArray(body.acceptance_criteria);
     const checks=parseArray(body.required_checks,20);
     if (!title || !objective || !include.length || !acceptance.length)
-      return json({error:"title, objective, scope.include, and acceptance_criteria are required."},400);
+      return respond({error:"title, objective, scope.include, and acceptance_criteria are required."},400);
     const id=crypto.randomUUID();
     const baseRef=String(body.base_ref||"main").trim().slice(0,120);
     await env.DB.prepare("INSERT INTO builder_tasks (id,title,objective,scope_json,acceptance_json,required_checks_json,base_ref) VALUES (?,?,?,?,?,?,?)")
       .bind(id,title,objective,JSON.stringify({include,exclude}),JSON.stringify(acceptance),JSON.stringify(checks),baseRef).run();
     await builderEvent(env,id,"owner","task_created",{title,base_ref:baseRef,scope:{include,exclude}});
-    return json({ok:true,task:{id,title,objective,status:"pending_approval",base_ref:baseRef,scope:{include,exclude},acceptance_criteria:acceptance,required_checks:checks}},201);
+    return respond({ok:true,task:{id,title,objective,status:"pending_approval",base_ref:baseRef,scope:{include,exclude},acceptance_criteria:acceptance,required_checks:checks}},201);
   }
   if (path==="/api/builder/tasks" && request.method==="GET") {
     const rows=await env.DB.prepare("SELECT id,title,objective,status,assigned_agent,base_ref,branch_name,commit_sha,pull_request_url,summary,created_at,updated_at,approved_at,completed_at FROM builder_tasks ORDER BY created_at DESC LIMIT 100").all();
-    return json({items:rows.results||[]});
+    return respond({items:rows.results||[]});
   }
   const detail=path.match(new RegExp("^/api/builder/tasks/([a-f0-9-]+)$","i"));
   if (detail && request.method==="GET") {
     const row=await env.DB.prepare("SELECT * FROM builder_tasks WHERE id=?").bind(detail[1]).first();
-    if (!row) return json({error:"Task not found."},404);
+    if (!row) return respond({error:"Task not found."},404);
     const events=await env.DB.prepare("SELECT actor,event_type,detail_json,created_at FROM builder_task_events WHERE task_id=? ORDER BY id ASC").bind(detail[1]).all();
-    return json({task:row,events:events.results||[]});
+    return respond({task:row,events:events.results||[]});
   }
   const approve=path.match(new RegExp("^/api/builder/tasks/([a-f0-9-]+)/approve$","i"));
   if (approve && request.method==="POST") {
     const result=await env.DB.prepare("UPDATE builder_tasks SET status='approved',approved_at=datetime('now'),updated_at=datetime('now') WHERE id=? AND status='pending_approval'").bind(approve[1]).run();
-    if (!result.meta?.changes) return json({error:"Task not found or not awaiting approval."},409);
+    if (!result.meta?.changes) return respond({error:"Task not found or not awaiting approval."},409);
     await builderEvent(env,approve[1],"owner","task_approved");
-    return json({ok:true,id:approve[1],status:"approved"});
+    return respond({ok:true,id:approve[1],status:"approved"});
   }
   const cancel=path.match(new RegExp("^/api/builder/tasks/([a-f0-9-]+)/cancel$","i"));
   if (cancel && request.method==="POST") {
     const result=await env.DB.prepare("UPDATE builder_tasks SET status='cancelled',updated_at=datetime('now') WHERE id=? AND status IN ('pending_approval','approved','queued','blocked','failed')").bind(cancel[1]).run();
-    if (!result.meta?.changes) return json({error:"Task not found or cannot be cancelled in its current state."},409);
+    if (!result.meta?.changes) return respond({error:"Task not found or cannot be cancelled in its current state."},409);
     await builderEvent(env,cancel[1],"owner","task_cancelled");
-    return json({ok:true,id:cancel[1],status:"cancelled"});
+    return respond({ok:true,id:cancel[1],status:"cancelled"});
   }
   if (path==="/api/builder/agent/claim" && request.method==="POST") {
-    if (!(await authorizedWithSecret(request,env.JARVIS_AGENT_KEY))) return json({error:"Builder agent authentication failed."},401);
+    if (!(await authorizedWithSecret(request,env.JARVIS_AGENT_KEY))) return respond({error:"Builder agent authentication failed."},401);
     const body=await request.json().catch(()=>({}));
     const agent=String(body.agent||"jarvis-builder").trim().slice(0,80);
     const candidate=await env.DB.prepare("SELECT id FROM builder_tasks WHERE status IN ('approved','queued') ORDER BY created_at ASC LIMIT 1").first();
-    if (!candidate) return json({task:null});
+    if (!candidate) return respond({task:null});
     const result=await env.DB.prepare("UPDATE builder_tasks SET status='running',assigned_agent=?,updated_at=datetime('now') WHERE id=? AND status IN ('approved','queued')").bind(agent,candidate.id).run();
-    if (!result.meta?.changes) return json({task:null});
+    if (!result.meta?.changes) return respond({task:null});
     await builderEvent(env,candidate.id,agent,"task_claimed");
     const task=await env.DB.prepare("SELECT * FROM builder_tasks WHERE id=?").bind(candidate.id).first();
-    return json({task});
+    return respond({task});
   }
   if (path==="/api/builder/agent/report" && request.method==="POST") {
-    if (!(await authorizedWithSecret(request,env.JARVIS_AGENT_KEY))) return json({error:"Builder agent authentication failed."},401);
+    if (!(await authorizedWithSecret(request,env.JARVIS_AGENT_KEY))) return respond({error:"Builder agent authentication failed."},401);
     const body=await request.json();
     const id=String(body.task_id||"");
     const status=String(body.status||"");
-    if (!id || !["completed","blocked","failed"].includes(status)) return json({error:"task_id and a valid terminal status are required."},400);
+    if (!id || !["completed","blocked","failed"].includes(status)) return respond({error:"task_id and a valid terminal status are required."},400);
     const task=await env.DB.prepare("SELECT id,status,assigned_agent FROM builder_tasks WHERE id=?").bind(id).first();
-    if (!task || task.status!=="running") return json({error:"Task is not currently running."},409);
+    if (!task || task.status!=="running") return respond({error:"Task is not currently running."},409);
     const summary=String(body.summary||"").slice(0,5000);
     const risks=parseArray(body.risks,30), blockers=parseArray(body.blockers,30);
     const branch=String(body.branch||"").slice(0,200), commit=String(body.commit_sha||"").slice(0,80);
     const pr=String(body.pull_request_url||"").slice(0,500);
-    if (pr) { let parsed; try { parsed=new URL(pr); } catch (_) { return json({error:"Invalid pull request URL."},400); } if (parsed.protocol!=="https:" || parsed.hostname!=="github.com" || !/^\\/[^/]+\\/[^/]+\\/pull\\/\\d+\\/?$/.test(parsed.pathname)) return json({error:"pull_request_url must be a GitHub pull request URL."},400); }
+    if (pr) {
+      let parsed; try { parsed=new URL(pr); } catch (_) { return respond({error:"Invalid pull request URL."},400); }
+      const parts=parsed.pathname.split("/").filter(Boolean);
+      if (parsed.protocol!=="https:" || parsed.hostname!=="github.com" || parts.length!==4 || parts[2]!=="pull" || !/^\\d+$/.test(parts[3]))
+        return respond({error:"pull_request_url must be a GitHub pull request URL."},400);
+    }
     await env.DB.prepare("UPDATE builder_tasks SET status=?,summary=?,risks_json=?,blockers_json=?,branch_name=?,commit_sha=?,pull_request_url=?,updated_at=datetime('now'),completed_at=CASE WHEN ?='completed' THEN datetime('now') ELSE NULL END WHERE id=? AND status='running'")
       .bind(status,summary,JSON.stringify(risks),JSON.stringify(blockers),branch||null,commit||null,pr||null,status,id).run();
     await builderEvent(env,id,task.assigned_agent||"builder-agent","agent_report",{status,summary,risks,blockers,branch,commit_sha:commit,pull_request_url:pr});
-    return json({ok:true,id,status});
+    return respond({ok:true,id,status});
   }
-  return json({error:"Builder route not found."},404);
+  return respond({error:"Builder route not found."},404);
 }
 async function verifyMetaSignature(raw, signature, secret) {
   if (!signature || !secret) return false;
@@ -176,7 +181,7 @@ export default {
     if (url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/builder/agent/") && !(await authorized(request,env))) return json({error:"Unauthorized. Configure your JARVIS owner key."},401,headers);
     try {
       if (url.pathname.startsWith("/api/builder/")) {
-        if (url.pathname.startsWith("/api/builder/agent/")) return await builderApi(request,env,url);
+        if (url.pathname.startsWith("/api/builder/agent/")) return await builderApi(request,env,url,headers);
         if (!(await authorized(request,env))) return json({error:"Unauthorized."},401,headers);
         return await builderApi(request,env,url);
       }
