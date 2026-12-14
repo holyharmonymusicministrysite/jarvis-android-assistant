@@ -14,6 +14,7 @@
     <div class="nav-label">WORKSPACE</div>
     <button class="nav active" data-view="chat">◈ <span>Command centre</span></button>
     <button class="nav" data-view="tasks">▤ <span>Task approvals</span><b id="pendingBadge" class="count">0</b></button>
+    <button class="nav" data-view="builder">⚙ <span>JARVIS Builder</span></button>
     <button class="nav" data-view="memory">⌘ <span>Memory & notes</span></button>
     <button class="nav" data-view="business">▦ <span>Business desk</span></button>
     <button class="nav" data-view="connections">⌁ <span>Connections & WhatsApp</span></button>
@@ -35,6 +36,23 @@
       <p class="disclaimer">SAM's local operator does not pretend to be a full language model. Online AI providers and unrestricted device control are not connected in this build.</p>
     </section>
     <section id="tasksView" class="view"><div class="section-head"><div><p class="eyebrow">CONTROL & EXECUTION</p><h2>Task approvals</h2><p>Review each proposed action before SAM runs it.</p></div></div><div id="taskList" class="panel-list"></div></section>
+    <section id="builderView" class="view">
+      <div class="section-head"><div><p class="eyebrow">DEVELOPMENT DEPARTMENT</p><h2>JARVIS Builder Core</h2><p>Give JARVIS a clearly scoped development task. Every task waits for your approval before the builder agent can claim it.</p></div></div>
+      <form id="builderForm" class="builder-form">
+        <label>Task title<input id="builderTitle" maxlength="160" placeholder="Example: Improve the Builder task dashboard" required></label>
+        <label>What should JARVIS build?<textarea id="builderObjective" rows="4" maxlength="8000" placeholder="Describe the result you want, the problem to solve and how it should work." required></textarea></label>
+        <label>Allowed repository paths<textarea id="builderInclude" rows="2" placeholder="One path per line, for example: builder-core/" required>builder-core/</textarea></label>
+        <label>Paths to exclude<textarea id="builderExclude" rows="2" placeholder="One path per line">.github/workflows/</textarea></label>
+        <label>How will we know it is finished?<textarea id="builderAcceptance" rows="3" placeholder="One measurable acceptance criterion per line." required></textarea></label>
+        <label>Required checks<textarea id="builderChecks" rows="2">node --check sam-worker/src/index.js
+python builder-core/tests/check-schema.py</textarea></label>
+        <label>Base branch<input id="builderBase" value="main" required></label>
+        <div class="builder-actions"><button class="send-btn" type="submit">Create task for approval</button><button class="outline-btn" type="button" id="refreshBuilder">Refresh tasks</button></div>
+        <p id="builderStatus" class="tag">Connect the JARVIS backend in Connections & WhatsApp to use Builder Core.</p>
+      </form>
+      <div class="section-head builder-list-head"><div><h2>Development task reports</h2><p>Track approvals, agent activity, test evidence, blockers and pull requests.</p></div></div>
+      <div id="builderTaskList" class="panel-list"><div class="empty">Builder tasks will appear here after the backend is connected.</div></div>
+    </section>
     <section id="memoryView" class="view"><div class="section-head"><div><p class="eyebrow">PERSISTENT LOCAL CONTEXT</p><h2>Memory & notes</h2><p>Saved only in this browser profile. Export regularly to keep a backup.</p></div></div><form id="noteForm" class="inline-form"><input id="noteInput" placeholder="Write a note or useful detail…" required><button class="send-btn">Save note</button></form><div id="notesList" class="panel-list"></div></section>
     <section id="businessView" class="view"><div class="section-head"><div><p class="eyebrow">OPERATIONS</p><h2>Business desk</h2><p>Track customers, projects and follow-ups locally.</p></div></div><form id="businessForm" class="business-form"><input id="businessName" placeholder="Customer / project name" required><select id="businessType"><option>Customer</option><option>Project</option><option>Task</option><option>Follow-up</option></select><input id="businessDetail" placeholder="Details or next action"><button class="send-btn">Add record</button></form><div id="businessList" class="panel-list"></div></section>
     <section id="connectionsView" class="view"><div class="section-head"><div><p class="eyebrow">SECURE INTEGRATIONS</p><h2>Connections & WhatsApp</h2><p>Connect the SAM backend after deploying it. Your private key stays in this browser profile.</p></div></div><form id="connectionForm" class="business-form"><input id="apiUrl" type="url" placeholder="SAM API URL (https://…workers.dev)" required><input id="apiKey" type="password" placeholder="Private SAM owner key" required autocomplete="off"><button class="send-btn">Save connection</button></form><p id="connectionStatus" class="tag">Backend not connected</p><div class="drop-panel"><h3>Send a WhatsApp message</h3><p>Once the official Meta WhatsApp Business API is configured, SAM can send a reply to your approved owner number. WhatsApp session and template rules apply.</p><form id="whatsappSendForm" class="inline-form"><input id="whatsappMessage" placeholder="Message to send to your WhatsApp…" required><button class="send-btn">Send via WhatsApp</button></form><button id="testConnection" class="outline-btn" type="button">Test SAM connection</button></div><div class="drop-panel" style="margin-top:14px"><h3>WhatsApp voice calls</h3><p>Not active yet. Business calling needs Meta approval, call permission, and a live audio/WebRTC or SIP service. SAM will not claim to call until that is configured.</p></div></section>
