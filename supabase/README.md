@@ -15,9 +15,9 @@ The old Cloudflare Worker and D1 migration are retained during this migration fo
 
 - Tables have RLS enabled and no direct grants for `anon` or `authenticated`.
 - The Edge Function uses its server-side Supabase secret key; never put that key in the browser or Git.
-- `JARVIS_OWNER_KEY` and `JARVIS_AGENT_KEY` are separate function secrets.
-- The browser receives only the private JARVIS owner key, not a Supabase secret key.
-- The agent key belongs only in GitHub Actions secrets.
+- Browser owner requests use a verified Supabase Auth session and a `jarvis_profiles` role of `admin` or `super_admin`.
+- The browser uses only the Supabase publishable key; never expose the service-role or secret key.
+- `JARVIS_AGENT_KEY` is used only by the restricted GitHub Actions runner and must remain a server-side secret.
 - Use a unique, long random value for each key. Never paste keys into ChatGPT or commit them.
 
 ## Setup (after review and merge)
@@ -25,15 +25,17 @@ The old Cloudflare Worker and D1 migration are retained during this migration fo
 1. Use the already-authorized `nexora-image-storage` Supabase project. It is separate from the Holy Harmony ministry project. Keep all JARVIS tables namespaced with the `jarvis_` prefix; do not alter existing Nexora tables, buckets, functions, or data.
 2. After confirming database connectivity and reviewing existing objects, apply `supabase/migrations/202612140001_builder_core.sql` to the authorized Nexora project. The migration creates only `jarvis_builder_tasks` and `jarvis_builder_task_events` plus the JARVIS claim function.
 3. Deploy `supabase/functions/jarvis-api/index.ts` as an Edge Function named `jarvis-api`.
-4. Add Edge Function secrets:
-   - `JARVIS_OWNER_KEY`
-   - `JARVIS_AGENT_KEY`
-   - `JARVIS_ALLOWED_ORIGIN` = the exact JARVIS web app origin
-5. Add GitHub Actions repository secrets:
-   - `JARVIS_API_URL` = `https://YOUR_PROJECT_REF.supabase.co/functions/v1/jarvis-api`
-   - `JARVIS_AGENT_KEY` = the same agent key configured in the Edge Function
-6. In JARVIS Connections, use the same function URL as the API URL and the owner key as the private key.
-7. Test `/health`, create a task, approve it, and confirm it appears in Postgres before enabling the scheduled runner.
+4. Add the Edge Function secret `JARVIS_AGENT_KEY` for the restricted builder runner. Optionally set `JARVIS_ALLOWED_ORIGIN` to the exact JARVIS web app origin; without it, the function reflects the request origin and still requires a verified JWT plus an admin role for owner routes.
+5. Create the first JARVIS account in the web app, verify its email, then promote that account to `super_admin` in the SQL Editor (replace the email with the verified owner email):
+
+   ```sql
+   update public.jarvis_profiles p
+   set role = 'super_admin', updated_at = now()
+   from auth.users u
+   where p.id = u.id and lower(u.email) = lower('owner@example.com');
+   ```
+6. Set `JARVIS_API_URL` in GitHub Actions to `https://YOUR_PROJECT_REF.supabase.co/functions/v1/jarvis-api` and `JARVIS_AGENT_KEY` to the same agent key configured in the Edge Function.
+7. The web app already uses this project's function URL. Sign in with the promoted account, then test `/health`, create a task, approve it, and confirm it appears in Postgres before enabling the scheduled runner.
 
 ### Optional AI generation
 
