@@ -15,7 +15,7 @@ function planFor(text){
 const q=text.trim(),low=q.toLowerCase();
 if(/^(note:|save (a )?note|remember )/.test(low)){
  const note=q.replace(/^(note:|save (a )?note:?|remember:?)/i,'').trim();
- return {kind:'Save note',description:'Save this note to SAM local memory: '+(note||q),payload:{type:'note',value:note||q}};
+ return {kind:'Save note',description:'Save this note to JARVIS local memory: '+(note||q),payload:{type:'note',value:note||q}};
 }
 if(/^(search|research|look up|find information|google)\b/.test(low)){
  const term=q.replace(/^(search|research|look up|find information|google)\s*(for|about)?\s*/i,'').trim()||q;
@@ -34,7 +34,7 @@ if(/^(open|visit)\s+(https?:\/\/|www\.)/i.test(q)){
 }
 return {kind:'Prepare work plan',description:'Break this request into a clear checklist for you to review: '+q,payload:{type:'checklist',value:q}};
 }
-async function send(text){if(!text.trim())return;const q=text.trim();state.messages.push({role:'user',text:q});save();renderChat();if(state.settings.apiUrl&&state.settings.apiKey){state.messages.push({role:'sam',text:'SAM is thinking…'});save();renderChat();try{const base=state.settings.apiUrl.replace(/\/+$/,'');const res=await fetch(base+'/api/chat',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+state.settings.apiKey},body:JSON.stringify({message:q})});const data=await res.json();if(!res.ok)throw Error(data.error||'SAM API request failed');const last=state.messages[state.messages.length-1];if(last&&last.text==='SAM is thinking…')state.messages.pop();state.messages.push({role:'sam',text:data.reply||'No response returned.'});save();renderChat()}catch(e){const last=state.messages[state.messages.length-1];if(last&&last.text==='SAM is thinking…')state.messages.pop();state.messages.push({role:'sam',text:'I could not reach the SAM AI backend: '+e.message+'. Check Connections & WhatsApp.'});save();renderChat()}return}const p=planFor(q);const task={id:id(),...p,status:'pending',created:new Date().toISOString()};state.tasks.unshift(task);state.messages.push({role:'sam',text:'I have prepared a proposed action. Review the details and approve it before I execute anything. Connect the SAM AI backend in Connections & WhatsApp to enable model-powered conversations.',plan:task});save();renderChat()}
+async function send(text){if(!text.trim())return;const q=text.trim();state.messages.push({role:'user',text:q});save();renderChat();if(state.settings.apiUrl&&state.settings.apiKey){state.messages.push({role:'sam',text:'JARVIS is thinking…'});save();renderChat();try{const base=state.settings.apiUrl.replace(/\/+$/,'');const res=await fetch(base+'/api/chat',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+state.settings.apiKey},body:JSON.stringify({message:q})});const data=await res.json();if(!res.ok)throw Error(data.error||'JARVIS API request failed');const last=state.messages[state.messages.length-1];if(last&&last.text==='JARVIS is thinking…')state.messages.pop();state.messages.push({role:'sam',text:data.reply||'No response returned.'});save();renderChat()}catch(e){const last=state.messages[state.messages.length-1];if(last&&last.text==='JARVIS is thinking…')state.messages.pop();state.messages.push({role:'sam',text:'I could not reach the JARVIS AI backend: '+e.message+'. Check Connections & WhatsApp.'});save();renderChat()}return}const p=planFor(q);const task={id:id(),...p,status:'pending',created:new Date().toISOString()};state.tasks.unshift(task);state.messages.push({role:'sam',text:'I have prepared a proposed action. Review the details and approve it before I execute anything. Connect the JARVIS AI backend in Connections & WhatsApp to enable model-powered conversations.',plan:task});save();renderChat()}
 async function act(action,taskId){const t=state.tasks.find(x=>x.id===taskId);if(!t)return;if(action==='reject'){t.status='rejected';save();renderChat();toast('Action rejected');return}if(action!=='approve')return;
 const p=t.payload||{};try{if(p.type==='note'){state.notes.unshift({id:id(),text:p.value,created:new Date().toISOString()});t.status='completed';toast('Note saved')}
 else if(p.type==='search'){t.status='completed';window.open('https://duckduckgo.com/?q='+encodeURIComponent(p.value),'_blank','noopener');toast('Search opened in a new tab')}
@@ -42,23 +42,74 @@ else if(p.type==='url'){let u=p.value;if(u.startsWith('www.'))u='https://'+u;con
 else if(p.type==='wiki'){const res=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(p.value));if(!res.ok)throw Error('No Wikipedia result found');const data=await res.json();const summary=(data.extract||'No summary available')+'\n\nSource: '+(data.content_urls?.desktop?.page||'Wikipedia');state.notes.unshift({id:id(),text:summary,created:new Date().toISOString()});t.status='completed';addMessage('sam','Research summary saved to Memory & notes:\n'+summary);toast('Summary saved')}
 else if(p.type==='checklist'){const lines=p.value.split(/[.!?\n]+/).filter(Boolean);const items=lines.length>1?lines:[p.value];const text='PROJECT: '+p.value+'\n\nNEXT STEPS\n'+items.map((x,i)=>(i+1)+'. Clarify and complete: '+x.trim()).join('\n')+'\n'+(items.length===1?'2. Identify the required resources\n3. Set a deadline and success measure\n4. Review the result':'');state.notes.unshift({id:id(),text,created:new Date().toISOString()});t.status='completed';toast('Checklist saved to notes')}
 save();renderChat()}catch(e){t.status='failed';t.error=e.message;save();toast(e.message)}}
-function renderTasks(){$('#pendingBadge').textContent=state.tasks.filter(t=>t.status==='pending').length;const el=$('#taskList');el.innerHTML=state.tasks.length?state.tasks.map(t=>'<article class="panel-item"><div><h3>'+esc(t.kind)+' <span class="tag">· '+esc(t.status.toUpperCase())+'</span></h3><p>'+esc(t.description)+(t.error?'\nError: '+esc(t.error):'')+'</p><time>'+new Date(t.created).toLocaleString()+'</time></div>'+(t.status==='pending'?'<div class="item-actions"><button class="send-btn" data-task="approve" data-id="'+t.id+'">Approve</button><button class="danger-btn" data-task="reject" data-id="'+t.id+'">Reject</button></div>':'')+'</article>').join(''):'<div class="empty">No actions yet. Ask SAM to prepare a task.</div>';el.querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>act(b.dataset.task,b.dataset.id))}
+function renderTasks(){$('#pendingBadge').textContent=state.tasks.filter(t=>t.status==='pending').length;const el=$('#taskList');el.innerHTML=state.tasks.length?state.tasks.map(t=>'<article class="panel-item"><div><h3>'+esc(t.kind)+' <span class="tag">· '+esc(t.status.toUpperCase())+'</span></h3><p>'+esc(t.description)+(t.error?'\nError: '+esc(t.error):'')+'</p><time>'+new Date(t.created).toLocaleString()+'</time></div>'+(t.status==='pending'?'<div class="item-actions"><button class="send-btn" data-task="approve" data-id="'+t.id+'">Approve</button><button class="danger-btn" data-task="reject" data-id="'+t.id+'">Reject</button></div>':'')+'</article>').join(''):'<div class="empty">No actions yet. Ask JARVIS to prepare a task.</div>';el.querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>act(b.dataset.task,b.dataset.id))}
 function renderNotes(){$('#notesList').innerHTML=state.notes.length?state.notes.map(n=>'<article class="panel-item"><div><p>'+esc(n.text)+'</p><time>'+new Date(n.created).toLocaleString()+'</time></div><button class="danger-btn" data-delete-note="'+n.id+'">Delete</button></article>').join(''):'<div class="empty">No saved notes yet.</div>';$$('[data-delete-note]').forEach(b=>b.onclick=()=>{state.notes=state.notes.filter(n=>n.id!==b.dataset.deleteNote);save()})}
 function renderBusiness(){$('#businessList').innerHTML=state.records.length?state.records.map(r=>'<article class="panel-item"><div><h3>'+esc(r.name)+' <span class="tag">· '+esc(r.type)+'</span></h3><p>'+esc(r.detail||'No details')+'</p><time>'+new Date(r.created).toLocaleString()+'</time></div><button class="danger-btn" data-delete-record="'+r.id+'">Delete</button></article>').join(''):'<div class="empty">No business records yet. Add a customer, project or follow-up.</div>';$$('[data-delete-record]').forEach(b=>b.onclick=()=>{state.records=state.records.filter(r=>r.id!==b.dataset.deleteRecord);save()})}
 function renderAll(){renderTasks();renderNotes();renderBusiness()}
-$('#connectionForm').onsubmit=e=>{e.preventDefault();state.settings={apiUrl:$('#apiUrl').value.trim().replace(/\/+$/,''),apiKey:$('#apiKey').value.trim()};save();$('#connectionStatus').textContent='Connection details saved in this browser. Test the backend before chatting.';toast('SAM connection saved')};
-$('#testConnection').onclick=async()=>{if(!state.settings.apiUrl){toast('Save the SAM API URL and owner key first');return}try{const r=await fetch(state.settings.apiUrl.replace(/\/+$/,'')+'/health');const d=await r.json();$('#connectionStatus').textContent=d.ok?'API online · AI '+(d.ai?'enabled':'not bound')+' · D1 '+(d.database?'connected':'not connected')+' · WhatsApp '+(d.whatsapp?'configured':'not configured'):'API responded but is not ready';toast(d.ok?'SAM backend is online':'Backend not ready')}catch(e){$('#connectionStatus').textContent='Connection failed: '+e.message;toast('Could not reach SAM backend')}};
-$('#whatsappSendForm').onsubmit=async e=>{e.preventDefault();if(!state.settings.apiUrl||!state.settings.apiKey){toast('Connect SAM backend first');return}const message=$('#whatsappMessage').value.trim();try{const r=await fetch(state.settings.apiUrl.replace(/\/+$/,'')+'/api/whatsapp/send',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+state.settings.apiKey},body:JSON.stringify({message})});const d=await r.json();if(!r.ok)throw Error(d.error||'WhatsApp send failed');$('#whatsappMessage').value='';toast('WhatsApp message accepted by Meta')}catch(err){toast(err.message)}};
+$('#connectionForm').onsubmit=e=>{e.preventDefault();state.settings={apiUrl:$('#apiUrl').value.trim().replace(/\/+$/,''),apiKey:$('#apiKey').value.trim()};save();$('#connectionStatus').textContent='Connection details saved in this browser. Test the backend before chatting.';toast('JARVIS connection saved')};
+$('#testConnection').onclick=async()=>{if(!state.settings.apiUrl){toast('Save the JARVIS API URL and owner key first');return}try{const r=await fetch(state.settings.apiUrl.replace(/\/+$/,'')+'/health');const d=await r.json();$('#connectionStatus').textContent=d.ok?'API online · AI '+(d.ai?'enabled':'not bound')+' · D1 '+(d.database?'connected':'not connected')+' · WhatsApp '+(d.whatsapp?'configured':'not configured'):'API responded but is not ready';toast(d.ok?'JARVIS backend is online':'Backend not ready')}catch(e){$('#connectionStatus').textContent='Connection failed: '+e.message;toast('Could not reach JARVIS backend')}};
+$('#whatsappSendForm').onsubmit=async e=>{e.preventDefault();if(!state.settings.apiUrl||!state.settings.apiKey){toast('Connect JARVIS backend first');return}const message=$('#whatsappMessage').value.trim();try{const r=await fetch(state.settings.apiUrl.replace(/\/+$/,'')+'/api/whatsapp/send',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+state.settings.apiKey},body:JSON.stringify({message})});const d=await r.json();if(!r.ok)throw Error(d.error||'WhatsApp send failed');$('#whatsappMessage').value='';toast('WhatsApp message accepted by Meta')}catch(err){toast(err.message)}};
 $('#apiUrl').value=state.settings.apiUrl||'';$('#apiKey').value=state.settings.apiKey||'';
 
-function view(name){$$('.view').forEach(v=>v.classList.toggle('active',v.id===name+'View'));$$('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('#viewTitle').textContent=({chat:'Command centre',tasks:'Task approvals',memory:'Memory & notes',business:'Business desk',connections:'Connections & WhatsApp',files:'Files & exports'})[name];$('#sidebar').classList.remove('open')}
+function builderReady(){return !!(state.settings.apiUrl&&state.settings.apiKey)}
+async function builderRequest(path,method='GET',body){
+ if(!builderReady())throw Error('Connect the JARVIS API URL and owner key in Connections & WhatsApp first.');
+  const base=state.settings.apiUrl.replace(/\/+$/,'');
+ const response=await fetch(base+path,{method,headers:{'content-type':'application/json','authorization':'Bearer '+state.settings.apiKey},body:body===undefined?undefined:JSON.stringify(body)});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw Error(data.error||'Builder API request failed ('+response.status+').');
+ return data;
+}
+function parseList(value){try{const x=JSON.parse(value||'[]');return Array.isArray(x)?x:[]}catch{return[]}}
+function renderBuilderTasks(items){
+ const el=$('#builderTaskList');
+ if(!items.length){el.innerHTML='<div class="empty">No Builder tasks yet. Create the first task above.</div>';return}
+ el.innerHTML=items.map(t=>{
+  const checks=parseList(t.checks_json),files=parseList(t.changed_files_json),risks=parseList(t.risks_json),blockers=parseList(t.blockers_json);
+  const report=[t.summary||'',files.length?'Changed files: '+files.join(', '):'',checks.length?'Checks:\n'+checks.map(x=>(x.result||'unknown').toUpperCase()+' — '+x.command).join('\n'):'',risks.length?'Risks: '+risks.join('; '):'',blockers.length?'Blockers: '+blockers.join('; '):''].filter(Boolean).join('\n\n');
+  const actions=(t.status==='pending_approval'?'<button class="send-btn" data-builder-action="approve" data-id="'+esc(t.id)+'">Approve task</button>':'')+(['pending_approval','approved','queued','blocked','failed'].includes(t.status)?'<button class="danger-btn" data-builder-action="cancel" data-id="'+esc(t.id)+'">Cancel</button>':'');
+  const pr=t.pull_request_url?'<a class="builder-task-link" href="'+esc(t.pull_request_url)+'" target="_blank" rel="noopener">Open draft pull request</a>':'';
+  return '<article class="panel-item"><div><h3>'+esc(t.title)+' <span class="builder-task-status">'+esc(String(t.status||'').toUpperCase())+'</span></h3><p>'+esc(t.objective||'')+'</p><div class="builder-task-meta">Created '+esc(new Date(t.created_at).toLocaleString())+(t.assigned_agent?' · Agent: '+esc(t.assigned_agent):'')+(t.branch_name?' · Branch: '+esc(t.branch_name):'')+'</div>'+(report?'<div class="builder-task-report">'+esc(report)+'</div>':'')+pr+'</div><div class="item-actions">'+actions+'</div></article>';
+ }).join('');
+ el.querySelectorAll('[data-builder-action]').forEach(b=>b.onclick=()=>builderAction(b.dataset.builderAction,b.dataset.id));
+}
+async function loadBuilderTasks(){
+ const status=$('#builderStatus');
+ if(!builderReady()){status.textContent='Connect the backend in Connections & WhatsApp first.';return}
+ status.textContent='Loading Builder tasks…';
+ try{const data=await builderRequest('/api/builder/tasks');renderBuilderTasks(data.items||[]);status.textContent='Connected · '+(data.items||[]).length+' development tasks'}
+ catch(e){status.textContent=e.message;$('#builderTaskList').innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
+}
+async function builderAction(action,id){
+ const status=$('#builderStatus');
+ try{await builderRequest('/api/builder/tasks/'+encodeURIComponent(id)+'/'+action,'POST',{});status.textContent=action==='approve'?'Task approved. JARVIS will claim it when the agent runner is active.':'Task cancelled.';await loadBuilderTasks()}
+ catch(e){status.textContent=e.message;toast(e.message)}
+}
+$('#builderForm').onsubmit=async e=>{
+ e.preventDefault();
+ const status=$('#builderStatus');
+  const list=id=>$('#'+id).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const payload={
+  title:$('#builderTitle').value.trim(),
+  objective:$('#builderObjective').value.trim(),
+  scope:{include:list('builderInclude'),exclude:list('builderExclude')},
+  acceptance_criteria:list('builderAcceptance'),
+  required_checks:list('builderChecks'),
+  base_ref:$('#builderBase').value.trim()||'main'
+ };
+  try{const data=await builderRequest('/api/builder/tasks','POST',payload);status.textContent='Task created and waiting for your approval · '+data.task.id;e.target.reset();$('#builderInclude').value='builder-core/';$('#builderExclude').value='.github/workflows/';$('#builderChecks').value='node --check sam-worker/src/index.js\npython builder-core/tests/check-schema.py';await loadBuilderTasks()}
+ catch(err){status.textContent=err.message;toast(err.message)}
+};
+$('#refreshBuilder').onclick=loadBuilderTasks;
+
+function view(name){$$('.view').forEach(v=>v.classList.toggle('active',v.id===name+'View'));$$('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('#viewTitle').textContent=({chat:'Command centre',tasks:'Task approvals',memory:'Memory & notes',business:'Business desk',connections:'Connections & WhatsApp',files:'Files & exports',builder:'JARVIS Builder'})[name];$('#sidebar').classList.remove('open');if(name==='builder')loadBuilderTasks()}
 $$('.nav').forEach(b=>b.onclick=()=>view(b.dataset.view));$('#menuBtn').onclick=()=>$('#sidebar').classList.toggle('open');$('#newChat').onclick=()=>{state.messages=[];save();renderChat();view('chat')};
 $('#composer').onsubmit=e=>{e.preventDefault();const p=$('#prompt');send(p.value);p.value=''};
 $$('.suggestion').forEach(b=>b.onclick=()=>send(b.dataset.prompt));
 $('#noteForm').onsubmit=e=>{e.preventDefault();state.notes.unshift({id:id(),text:$('#noteInput').value,created:new Date().toISOString()});$('#noteInput').value='';save();toast('Note saved')};
 $('#businessForm').onsubmit=e=>{e.preventDefault();state.records.unshift({id:id(),name:$('#businessName').value,type:$('#businessType').value,detail:$('#businessDetail').value,created:new Date().toISOString()});e.target.reset();save();toast('Record added')};
 function download(name,content,type='application/json'){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type}));a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
-$('#exportAll').onclick=()=>download('sam-workspace-backup.json',JSON.stringify(state,null,2));$('#downloadNotes').onclick=()=>download('sam-notes.txt',state.notes.map(n=>n.text).join('\n\n---\n\n'),'text/plain');
+$('#exportAll').onclick=()=>download('jarvis-workspace-backup.json',JSON.stringify(state,null,2));$('#downloadNotes').onclick=()=>download('jarvis-notes.txt',state.notes.map(n=>n.text).join('\n\n---\n\n'),'text/plain');
 $('#filePicker').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#filePreview').textContent=await f.text()};
 $('#voiceBtn').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast('Voice input is not supported in this browser');return}const r=new SR();r.lang='en-KE';r.interimResults=false;r.onresult=e=>{$('#prompt').value=e.results[0][0].transcript;$('#prompt').focus()};r.onerror=()=>toast('Voice input failed. Check microphone permission.');r.start()};
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});

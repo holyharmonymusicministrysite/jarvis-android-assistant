@@ -1,0 +1,42 @@
+name: JARVIS Builder Core checks
+
+on:
+  push:
+    branches:
+      - "feature/**"
+      - "main"
+    paths:
+      - "sam-worker/**"
+      - "builder-core/**"
+      - "sam-web/**"
+      - ".github/workflows/jarvis-builder-checks.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "sam-worker/**"
+      - "builder-core/**"
+      - "sam-web/**"
+      - ".github/workflows/jarvis-builder-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Worker JavaScript syntax
+        run: node --check sam-worker/src/index.js
+      - name: Check web dashboard JavaScript syntax
+        run: node --check sam-web/app.js
+      - name: Check Builder runner syntax
+        run: node --check builder-core/runner.mjs
+      - name: Validate database migrations
+        run: python builder-core/tests/check-schema.py
