@@ -17,6 +17,7 @@ on:
       - "sam-worker/**"
       - "builder-core/**"
       - "sam-web/**"
+      - "supabase/**"
       - ".github/workflows/jarvis-builder-checks.yml"
   workflow_dispatch:
 
