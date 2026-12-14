@@ -7,7 +7,7 @@ const env = (name: string) => Deno.env.get(name) || "";
 const parseArray = (value: unknown, max = 30): string[] =>
   Array.isArray(value) ? value.filter((x): x is string => typeof x === "string").slice(0, max) : [];
 
-function cors(request: Request) {
+function cors(request: Request): Record<string, string> {
   const origin = request.headers.get("Origin") || "";
   const allowed = env("JARVIS_ALLOWED_ORIGIN");
   if (!allowed || origin !== allowed) return {};
