@@ -9,6 +9,7 @@ on:
       - "sam-worker/**"
       - "builder-core/**"
       - "sam-web/**"
+      - "supabase/**"
       - ".github/workflows/jarvis-builder-checks.yml"
   pull_request:
     branches: [main]
@@ -40,3 +41,9 @@ jobs:
         run: node --check builder-core/runner.mjs
       - name: Validate database migrations
         run: python builder-core/tests/check-schema.py
+      - name: Validate Supabase Builder Core security contract
+        run: python builder-core/tests/check-supabase.py
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+      - name: Type-check Supabase Edge Function
+        run: deno check supabase/functions/jarvis-api/index.ts
