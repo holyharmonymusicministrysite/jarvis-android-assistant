@@ -29,21 +29,26 @@ try{
  const acceptance=parse(task.acceptance_json,[]),required=parse(task.required_checks_json,[]);
  if(!scope.include||!scope.include.length||!acceptance.length)throw Error("Task scope or acceptance criteria missing.");
  const files=[];
+ const branch="jarvis/task-"+id.slice(0,8);
+ const base=String(task.base_ref||"main");
  const tracked=run("git",["ls-files"]).split("\n").filter(Boolean);
+  let contextSize=0;
  for(const path of tracked){
   if(!allowed(path,scope))continue;
   const content=await readFile(path,"utf8").catch(e=>"");
   if(content&&content.length<12000)files.push({path,content});
   if(files.length>=25)break;
+   contextSize+=content.length;
+   if(contextSize>=150000)break;
  }
- const branch="jarvis/task-"+id.slice(0,8);
- const base=String(task.base_ref||"main");
  run("git",["fetch","origin",base]);run("git",["checkout","-B",branch,"origin/"+base]);
  const generated=await call("/api/builder/agent/generate","POST",{task_id:id,files});
- const proposal=JSON.parse(String(generated.generated||""));
- const changes=Array.isArray(proposal.files)?proposal.files:[];
+  let generatedText=String(generated.generated||"").trim();
+  if(generatedText.startsWith("```")){generatedText=generatedText.slice(generatedText.indexOf("\n")+1);if(generatedText.endsWith("```"))generatedText=generatedText.slice(0,-3).trim()}
+  const proposal=JSON.parse(generatedText);
  if(!changes.length||!Array.isArray(proposal.risks)||!Array.isArray(proposal.blockers))throw Error("Agent response did not match the required JSON contract.");
  if(proposal.blockers.length){await call("/api/builder/agent/report","POST",{task_id:id,status:"blocked",summary:proposal.summary||"Builder blocked.",risks:proposal.risks,blockers:proposal.blockers});process.exit(0)}
+  if(changes.length>10)throw Error("Builder proposal exceeds the 10-file limit.");
  const changed=[];
  for(const file of changes){
   if(!allowed(String(file.path||""),scope)||typeof file.content!=="string"||file.content.length>80000)throw Error("Proposed file is outside scope or invalid.");
@@ -63,7 +68,7 @@ try{
   try{run(item[0],item[1]);results.push({command,exit_code:0,result:"passed",evidence:"Command completed successfully."})}
   catch(e){results.push({command,exit_code:Number.isInteger(e.status)?e.status:1,result:"failed",evidence:String(e.stderr||e.stdout||e.message).slice(0,1000)})}
  }
- if(results.some(x=>x.result!=="passed")){await call("/api/builder/agent/report","POST",{task_id:id,status:"failed",summary:"Automated checks failed.",changed_files:changed,checks:results,risks:proposal.risks,blockers:["One or more checks failed."]});process.exit(0)}
+  if(results.some(x=>x.result!=="passed")){const failed=results.some(x=>x.result==="failed");await call("/api/builder/agent/report","POST",{task_id:id,status:failed?"failed":"blocked",summary:"Automated checks did not all pass.",changed_files:changed,checks:results,risks:proposal.risks,blockers:results.filter(x=>x.result!=="passed").map(x=>x.command+": "+x.result)});process.exit(0)}
  run("git",["config","user.name","JARVIS Builder"]);run("git",["config","user.email","jarvis-builder@users.noreply.github.com"]);
  run("git",["add","--",...changed]);run("git",["commit","-m","JARVIS Builder task "+id.slice(0,8)]);run("git",["push","origin",branch]);
  const sha=run("git",["rev-parse","HEAD"]).trim();
