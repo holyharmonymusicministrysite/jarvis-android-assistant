@@ -30,6 +30,19 @@ async function matchesSecret(request: Request, secret: string) {
   const x = new Uint8Array(a), y = new Uint8Array(b);
   return x.length === y.length && x.every((v, i) => v === y[i]);
 }
+async function authenticatedOwner(request: Request) {
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  const { url, key } = databaseConfig();
+  const response = await fetch(url + "/auth/v1/user", {
+    headers: { apikey: key, authorization: "Bearer " + token },
+  });
+  if (!response.ok) return null;
+  const user = await response.json();
+  if (!user?.id) return null;
+  const profiles = await db("jarvis_profiles?id=eq." + encodeURIComponent(user.id) + "&select=role&limit=1");
+  return { user, role: profiles?.[0]?.role || "member" };
+}
 function databaseConfig() {
   const url = env("SUPABASE_URL").replace(/\/+$/, "");
   let key = env("SUPABASE_SERVICE_ROLE_KEY");
@@ -117,8 +130,17 @@ async function handle(request: Request) {
     catch { return respond({ ok: false, service: "jarvis-supabase-api", database: false, ai: false }, 503); }
   }
   const isAgent = path.startsWith("/api/builder/agent/");
-  if (!(await matchesSecret(request, isAgent ? env("JARVIS_AGENT_KEY") : env("JARVIS_OWNER_KEY"))))
-    return respond({ error: isAgent ? "Builder agent authentication failed." : "Unauthorized. Configure your JARVIS owner key." }, 401);
+  let ownerIdentity: any = null;
+  if (isAgent) {
+    if (!(await matchesSecret(request, env("JARVIS_AGENT_KEY"))))
+      return respond({ error: "Builder agent authentication failed." }, 401);
+  } else {
+    ownerIdentity = await authenticatedOwner(request);
+    if (!ownerIdentity)
+      return respond({ error: "A valid Supabase sign-in is required." }, 401);
+    if (!["admin", "super_admin"].includes(ownerIdentity.role))
+      return respond({ error: "This account does not have permission to use JARVIS owner operations yet." }, 403);
+  }
 
   try {
     if (path === "/api/builder/tasks" && request.method === "POST") {
@@ -131,10 +153,10 @@ async function handle(request: Request) {
         return respond({ error: "title, objective, scope.include, and acceptance_criteria are required." }, 400);
       const rows = await db("jarvis_builder_tasks", { method: "POST", body: JSON.stringify({
         title, objective, scope: { include, exclude }, acceptance_criteria: acceptance,
-        required_checks: checks, base_ref: String(body.base_ref || "main").trim().slice(0, 120),
+        required_checks: checks, base_ref: String(body.base_ref || "main").trim().slice(0, 120), created_by: String(ownerIdentity.user.id),
       }) });
       const task = rows[0];
-      await event(task.id, "owner", "task_created", { title, base_ref: task.base_ref, scope: { include, exclude } });
+      await event(task.id, String(ownerIdentity.user.email || ownerIdentity.user.id), "task_created", { title, base_ref: task.base_ref, scope: { include, exclude } });
       return respond({ ok: true, task: safeTask(task) }, 201);
     }
     if (path === "/api/builder/tasks" && request.method === "GET") {
@@ -154,7 +176,7 @@ async function handle(request: Request) {
         method: "PATCH", body: JSON.stringify({ status: "approved", approved_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
       });
       if (!rows.length) return respond({ error: "Task not found or not awaiting approval." }, 409);
-      await event(approve[1], "owner", "task_approved");
+      await event(approve[1], String(ownerIdentity.user.email || ownerIdentity.user.id), "task_approved");
       return respond({ ok: true, id: approve[1], status: "approved" });
     }
     const cancel = path.match(/^\/api\/builder\/tasks\/([0-9a-f-]+)\/cancel$/i);
@@ -163,7 +185,7 @@ async function handle(request: Request) {
         method: "PATCH", body: JSON.stringify({ status: "cancelled", updated_at: new Date().toISOString() }),
       });
       if (!rows.length) return respond({ error: "Task not found or cannot be cancelled in its current state." }, 409);
-      await event(cancel[1], "owner", "task_cancelled");
+      await event(cancel[1], String(ownerIdentity.user.email || ownerIdentity.user.id), "task_cancelled");
       return respond({ ok: true, id: cancel[1], status: "cancelled" });
     }
     if (path === "/api/builder/agent/claim" && request.method === "POST") {
