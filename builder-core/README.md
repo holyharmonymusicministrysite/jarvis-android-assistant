@@ -8,7 +8,7 @@ Allow the owner, ChatGPT lead developer, and JARVIS agent to coordinate software
 
 ## Current stage
 
-This directory now contains the task protocol, restricted GitHub Actions runner, task API contract, and validation checks. The runner can edit only owner-approved paths, run a fixed allowlist of checks, and open draft pull requests. It does not provide arbitrary shell access. It remains inactive until the PR is merged, the Worker and D1 migration are deployed, and the required Worker/Actions secrets are configured.
+This directory now contains the task protocol, restricted GitHub Actions runner, task API contract, and validation checks. The runner can edit only owner-approved paths, run a fixed allowlist of checks, and open draft pull requests. It does not provide arbitrary shell access. It remains inactive until the Supabase migration is applied, the `jarvis-api` Edge Function is deployed, and the required Edge Function and GitHub Actions secrets are configured. The previous Cloudflare Worker/D1 implementation remains available for rollback.
 
 ## Non-negotiable rules
 
