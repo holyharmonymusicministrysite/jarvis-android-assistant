@@ -8,7 +8,7 @@ Allow the owner, ChatGPT lead developer, and JARVIS agent to coordinate software
 
 ## Current stage
 
-This directory establishes the architecture and operating contract. It does not yet execute arbitrary code. Actual code execution requires a controlled runner (planned through GitHub Actions), an approved AI provider connection, repository-scoped credentials, and test/report callbacks.
+This directory now contains the task protocol, restricted GitHub Actions runner, task API contract, and validation checks. The runner can edit only owner-approved paths, run a fixed allowlist of checks, and open draft pull requests. It does not provide arbitrary shell access. It remains inactive until the PR is merged, the Worker and D1 migration are deployed, and the required Worker/Actions secrets are configured.
 
 ## Non-negotiable rules
 
