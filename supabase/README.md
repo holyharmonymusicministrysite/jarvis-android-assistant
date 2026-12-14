@@ -22,8 +22,8 @@ The old Cloudflare Worker and D1 migration are retained during this migration fo
 
 ## Setup (after review and merge)
 
-1. Create a separate Supabase project for JARVIS. Do not use the Holy Harmony ministry database.
-2. In the SQL Editor, run `supabase/migrations/202612140001_builder_core.sql`.
+1. Use the already-authorized `nexora-image-storage` Supabase project. It is separate from the Holy Harmony ministry project. Keep all JARVIS tables namespaced with the `jarvis_` prefix; do not alter existing Nexora tables, buckets, functions, or data.
+2. After confirming database connectivity and reviewing existing objects, apply `supabase/migrations/202612140001_builder_core.sql` to the authorized Nexora project. The migration creates only `jarvis_builder_tasks` and `jarvis_builder_task_events` plus the JARVIS claim function.
 3. Deploy `supabase/functions/jarvis-api/index.ts` as an Edge Function named `jarvis-api`.
 4. Add Edge Function secrets:
    - `JARVIS_OWNER_KEY`

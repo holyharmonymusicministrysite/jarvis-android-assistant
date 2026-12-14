@@ -6,10 +6,10 @@ function = (root / "supabase/functions/jarvis-api/index.ts").read_text()
 runner = (root / "builder-core/runner.mjs").read_text()
 
 required_sql = [
-    "create table if not exists public.builder_tasks",
-    "create table if not exists public.builder_task_events",
+    "create table if not exists public.jarvis_builder_tasks",
+    "create table if not exists public.jarvis_builder_task_events",
     "enable row level security",
-    "revoke all on public.builder_tasks, public.builder_task_events from anon, authenticated",
+    "revoke all on public.jarvis_builder_tasks, public.jarvis_builder_task_events from anon, authenticated",
     "jarvis_claim_builder_task",
     "for update skip locked",
     "grant execute on function public.jarvis_claim_builder_task(text) to service_role",

@@ -58,7 +58,7 @@ async function db(path: string, init: RequestInit = {}) {
   return data;
 }
 async function event(taskId: string, actor: string, eventType: string, detail: Record<string, unknown> = {}) {
-  await db("builder_task_events", {
+  await db("jarvis_builder_task_events", {
     method: "POST",
     body: JSON.stringify({ task_id: taskId, actor, event_type: eventType, detail }),
   });
@@ -72,7 +72,7 @@ function safeTask(row: any) {
   };
 }
 async function generate(body: any) {
-  const taskRows = await db("builder_tasks?id=eq." + encodeURIComponent(String(body.task_id || "")) + "&select=id,title,objective,scope,acceptance_criteria,required_checks,status,assigned_agent&limit=1");
+  const taskRows = await db("jarvis_builder_tasks?id=eq." + encodeURIComponent(String(body.task_id || "")) + "&select=id,title,objective,scope,acceptance_criteria,required_checks,status,assigned_agent&limit=1");
   const task = taskRows?.[0];
   if (!task || task.status !== "running") return json({ error: "Task is not running." }, 409);
   const files = Array.isArray(body.files) ? body.files.slice(0, 30).map((f: any) => ({
@@ -129,7 +129,7 @@ async function handle(request: Request) {
       const acceptance = parseArray(body.acceptance_criteria), checks = parseArray(body.required_checks, 20);
       if (!title || !objective || !include.length || !acceptance.length)
         return respond({ error: "title, objective, scope.include, and acceptance_criteria are required." }, 400);
-      const rows = await db("builder_tasks", { method: "POST", body: JSON.stringify({
+      const rows = await db("jarvis_builder_tasks", { method: "POST", body: JSON.stringify({
         title, objective, scope: { include, exclude }, acceptance_criteria: acceptance,
         required_checks: checks, base_ref: String(body.base_ref || "main").trim().slice(0, 120),
       }) });
@@ -138,19 +138,19 @@ async function handle(request: Request) {
       return respond({ ok: true, task: safeTask(task) }, 201);
     }
     if (path === "/api/builder/tasks" && request.method === "GET") {
-      const rows = await db("builder_tasks?select=*&order=created_at.desc&limit=100");
+      const rows = await db("jarvis_builder_tasks?select=*&order=created_at.desc&limit=100");
       return respond({ items: rows.map(safeTask) });
     }
     const detail = path.match(/^\/api\/builder\/tasks\/([0-9a-f-]+)$/i);
     if (detail && request.method === "GET") {
-      const rows = await db("builder_tasks?id=eq." + detail[1] + "&select=*&limit=1");
+      const rows = await db("jarvis_builder_tasks?id=eq." + detail[1] + "&select=*&limit=1");
       if (!rows.length) return respond({ error: "Task not found." }, 404);
-      const events = await db("builder_task_events?task_id=eq." + detail[1] + "&select=*&order=id.asc");
+      const events = await db("jarvis_builder_task_events?task_id=eq." + detail[1] + "&select=*&order=id.asc");
       return respond({ task: safeTask(rows[0]), events });
     }
     const approve = path.match(/^\/api\/builder\/tasks\/([0-9a-f-]+)\/approve$/i);
     if (approve && request.method === "POST") {
-      const rows = await db("builder_tasks?id=eq." + approve[1] + "&status=eq.pending_approval", {
+      const rows = await db("jarvis_builder_tasks?id=eq." + approve[1] + "&status=eq.pending_approval", {
         method: "PATCH", body: JSON.stringify({ status: "approved", approved_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
       });
       if (!rows.length) return respond({ error: "Task not found or not awaiting approval." }, 409);
@@ -159,7 +159,7 @@ async function handle(request: Request) {
     }
     const cancel = path.match(/^\/api\/builder\/tasks\/([0-9a-f-]+)\/cancel$/i);
     if (cancel && request.method === "POST") {
-      const rows = await db("builder_tasks?id=eq." + cancel[1] + "&status=in.(pending_approval,approved,queued,blocked,failed)", {
+      const rows = await db("jarvis_builder_tasks?id=eq." + cancel[1] + "&status=in.(pending_approval,approved,queued,blocked,failed)", {
         method: "PATCH", body: JSON.stringify({ status: "cancelled", updated_at: new Date().toISOString() }),
       });
       if (!rows.length) return respond({ error: "Task not found or cannot be cancelled in its current state." }, 409);
@@ -181,7 +181,7 @@ async function handle(request: Request) {
       const status = String(body.status || "");
       if (!/^[0-9a-f-]{36}$/i.test(id) || !["completed", "blocked", "failed"].includes(status))
         return respond({ error: "task_id and a valid terminal status are required." }, 400);
-      const taskRows = await db("builder_tasks?id=eq." + id + "&select=id,status,assigned_agent&limit=1");
+      const taskRows = await db("jarvis_builder_tasks?id=eq." + id + "&select=id,status,assigned_agent&limit=1");
       const task = taskRows[0];
       if (!task || task.status !== "running") return respond({ error: "Task is not currently running." }, 409);
       const summary = String(body.summary || "").slice(0, 5000);
@@ -196,7 +196,7 @@ async function handle(request: Request) {
         if (parsed.protocol !== "https:" || parsed.hostname !== "github.com" || parts.length !== 4 || parts[2] !== "pull" || !/^\d+$/.test(parts[3]))
           return respond({ error: "pull_request_url must be a GitHub pull request URL." }, 400);
       }
-      await db("builder_tasks?id=eq." + id + "&status=eq.running", {
+      await db("jarvis_builder_tasks?id=eq." + id + "&status=eq.running", {
         method: "PATCH", body: JSON.stringify({
           status, summary, risks, blockers, changed_files: changed, checks, branch_name: branch || null,
           commit_sha: commit || null, pull_request_url: pr || null, updated_at: new Date().toISOString(),
