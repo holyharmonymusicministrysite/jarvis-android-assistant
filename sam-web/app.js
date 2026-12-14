@@ -54,7 +54,7 @@ $('#apiUrl').value=state.settings.apiUrl||'';$('#apiKey').value=state.settings.a
 function builderReady(){return !!(state.settings.apiUrl&&state.settings.apiKey)}
 async function builderRequest(path,method='GET',body){
  if(!builderReady())throw Error('Connect the JARVIS API URL and owner key in Connections & WhatsApp first.');
- const base=state.settings.apiUrl.replace(/\\/+$/,'');
+  const base=state.settings.apiUrl.replace(/\/+$/,'');
  const response=await fetch(base+path,{method,headers:{'content-type':'application/json','authorization':'Bearer '+state.settings.apiKey},body:body===undefined?undefined:JSON.stringify(body)});
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw Error(data.error||'Builder API request failed ('+response.status+').');
@@ -88,7 +88,7 @@ async function builderAction(action,id){
 $('#builderForm').onsubmit=async e=>{
  e.preventDefault();
  const status=$('#builderStatus');
- const list=id=>$('#'+id).value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+  const list=id=>$('#'+id).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const payload={
   title:$('#builderTitle').value.trim(),
   objective:$('#builderObjective').value.trim(),
@@ -97,7 +97,7 @@ $('#builderForm').onsubmit=async e=>{
   required_checks:list('builderChecks'),
   base_ref:$('#builderBase').value.trim()||'main'
  };
- try{const data=await builderRequest('/api/builder/tasks','POST',payload);status.textContent='Task created and waiting for your approval · '+data.task.id;e.target.reset();$('#builderInclude').value='builder-core/';$('#builderExclude').value='.github/workflows/';$('#builderChecks').value='node --check sam-worker/src/index.js\\npython builder-core/tests/check-schema.py';await loadBuilderTasks()}
+  try{const data=await builderRequest('/api/builder/tasks','POST',payload);status.textContent='Task created and waiting for your approval · '+data.task.id;e.target.reset();$('#builderInclude').value='builder-core/';$('#builderExclude').value='.github/workflows/';$('#builderChecks').value='node --check sam-worker/src/index.js\npython builder-core/tests/check-schema.py';await loadBuilderTasks()}
  catch(err){status.textContent=err.message;toast(err.message)}
 };
 $('#refreshBuilder').onclick=loadBuilderTasks;
