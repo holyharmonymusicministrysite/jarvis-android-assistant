@@ -27,7 +27,8 @@ async function activateUser(user){
  $('#authGate').hidden=true;
  $('#appShell').hidden=false;
  $('#userInfo').textContent=(currentProfile?.display_name||user.email||'Account')+' · '+(currentProfile?.role||'member');
- $('#apiUrl').value=state.settings.apiUrl||'';
+ state.settings.apiUrl=state.settings.apiUrl||SUPABASE_URL+'/functions/v1/jarvis-api';
+ $('#apiUrl').value=state.settings.apiUrl;
 
  renderAll();renderChat();
 }
@@ -59,7 +60,10 @@ async function initAuth(){
  if(!supabaseClient){showAuth('Supabase client could not load. Refresh this page when you have internet access.');return}
  const {data,error}=await supabaseClient.auth.getSession();
  if(error){showAuth('Session check failed: '+error.message);return}
- if(data.session?.user)await activateUser(data.session.user);else showAuth('Sign in or create an account to access JARVIS.');
+ const recoveryLink=location.hash.includes('type=recovery')||new URLSearchParams(location.search).get('type')==='recovery';
+ if(data.session?.user&&!recoveryLink)await activateUser(data.session.user);
+ else if(recoveryLink){setAuthMode('reset');showAuth('Enter a new password to finish account recovery.');}
+ else showAuth('Sign in or create an account to access JARVIS.');
  supabaseClient.auth.onAuthStateChange((event,session)=>{
   if(event==='PASSWORD_RECOVERY'){setAuthMode('reset');showAuth('Enter a new password to finish account recovery.');return}
   if(event==='SIGNED_OUT'||!session?.user){deactivateUser();return}
