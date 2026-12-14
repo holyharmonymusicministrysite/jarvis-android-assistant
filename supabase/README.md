@@ -30,7 +30,7 @@ The old Cloudflare Worker and D1 migration are retained during this migration fo
    - `JARVIS_AGENT_KEY`
    - `JARVIS_ALLOWED_ORIGIN` = the exact JARVIS web app origin
 5. Add GitHub Actions repository secrets:
-   - `JARVIS_WORKER_URL` = `https://YOUR_PROJECT_REF.supabase.co/functions/v1/jarvis-api`
+   - `JARVIS_API_URL` = `https://YOUR_PROJECT_REF.supabase.co/functions/v1/jarvis-api`
    - `JARVIS_AGENT_KEY` = the same agent key configured in the Edge Function
 6. In JARVIS Connections, use the same function URL as the API URL and the owner key as the private key.
 7. Test `/health`, create a task, approve it, and confirm it appears in Postgres before enabling the scheduled runner.
