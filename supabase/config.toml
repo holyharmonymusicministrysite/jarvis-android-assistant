@@ -1,4 +1,4 @@
-project_id = "jarvis-project-ref"
+project_id = "kxbcylxmgqgwgadjvbzv"
 
 [functions.jarvis-api]
 verify_jwt = false
