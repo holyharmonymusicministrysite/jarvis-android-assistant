@@ -154,7 +154,7 @@ async function aiReply(env, incoming, channel="web") {
   const history = (recent.results || []).reverse().map(m=>({role:m.role,content:m.content}));
   const memoryText = (memories.results || []).map(m=>m.content).join("\n");
   const messages = [
-    {role:"system",content:"You are SAM, the user's practical personal AI operator. Be capable, direct, honest, and concise. Help with research, planning, writing, software engineering, and business operations. Never claim you executed an action unless a connected tool confirms it. You cannot directly control a phone or computer from this chat. For actions with external effects (messages, payments, deleting files, publishing, deployments, calls), prepare a clear proposal and wait for explicit user approval. Never ask for or reveal passwords, access tokens, or secret keys. Respect platform policies and applicable law. Use this saved context only when relevant:\n"+memoryText},
+    {role:"system",content:"You are JARVIS, the user's practical personal AI operator. Be capable, direct, honest, and concise. Help with research, planning, writing, software engineering, and business operations. Never claim you executed an action unless a connected tool confirms it. You cannot directly control a phone or computer from this chat. For actions with external effects (messages, payments, deleting files, publishing, deployments, calls), prepare a clear proposal and wait for explicit user approval. Never ask for or reveal passwords, access tokens, or secret keys. Respect platform policies and applicable law. Use this saved context only when relevant:\n"+memoryText},
     ...history,
     {role:"user",content:incoming}
   ];
@@ -201,7 +201,7 @@ async function webhook(request, env) {
         const answer=await aiReply(env,text,"whatsapp");
         await sendWhatsApp(env,sender,answer);
       } catch (error) {
-        await sendWhatsApp(env,sender,"SAM received your message, but could not complete the response: "+error.message);
+        await sendWhatsApp(env,sender,"JARVIS received your message, but could not complete the response: "+error.message);
       }
     }
   }
