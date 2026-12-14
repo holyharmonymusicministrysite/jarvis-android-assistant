@@ -23,8 +23,8 @@ The old Cloudflare Worker and D1 migration are retained during this migration fo
 ## Setup (after review and merge)
 
 1. Use the already-authorized `nexora-image-storage` Supabase project. It is separate from the Holy Harmony ministry project. Keep all JARVIS tables namespaced with the `jarvis_` prefix; do not alter existing Nexora tables, buckets, functions, or data.
-2. After confirming database connectivity and reviewing existing objects, apply `supabase/migrations/202612140001_builder_core.sql` to the authorized Nexora project. The migration creates only `jarvis_builder_tasks` and `jarvis_builder_task_events` plus the JARVIS claim function.
-3. Deploy `supabase/functions/jarvis-api/index.ts` as an Edge Function named `jarvis-api`.
+2. Apply both JARVIS migrations: `202612140001_builder_core.sql` (Builder task tables and claim function) and `202612140002_jarvis_auth_profiles.sql` (account profiles, roles, and profile trigger). Both have now been applied to the selected project.
+3. Deploy `supabase/functions/jarvis-api/index.ts` as an Edge Function named `jarvis-api`. The `jarvis-api` function is now deployed; owner endpoints validate Supabase JWTs and require `admin` or `super_admin`.
 4. Add the Edge Function secret `JARVIS_AGENT_KEY` for the restricted builder runner. Optionally set `JARVIS_ALLOWED_ORIGIN` to the exact JARVIS web app origin; without it, the function reflects the request origin and still requires a verified JWT plus an admin role for owner routes.
 5. Create the first JARVIS account in the web app, verify its email, then promote that account to `super_admin` in the SQL Editor (replace the email with the verified owner email):
 
