@@ -51,10 +51,11 @@ try{
  }
  const allow={
   "node --check sam-worker/src/index.js":["node",["--check","sam-worker/src/index.js"]],
+  "node --check sam-web/app.js":["node",["--check","sam-web/app.js"]],
   "node --check builder-core/runner.mjs":["node",["--check","builder-core/runner.mjs"]],
   "python builder-core/tests/check-schema.py":["python",["builder-core/tests/check-schema.py"]],
  };
- const commands=Array.from(new Set(["node --check sam-worker/src/index.js",...required.map(String)]));
+ const commands=Array.from(new Set(["node --check sam-worker/src/index.js","node --check sam-web/app.js",...required.map(String)]));
  const results=[];
  for(const command of commands){
   const item=allow[command];
