@@ -51,7 +51,58 @@ $('#testConnection').onclick=async()=>{if(!state.settings.apiUrl){toast('Save th
 $('#whatsappSendForm').onsubmit=async e=>{e.preventDefault();if(!state.settings.apiUrl||!state.settings.apiKey){toast('Connect SAM backend first');return}const message=$('#whatsappMessage').value.trim();try{const r=await fetch(state.settings.apiUrl.replace(/\/+$/,'')+'/api/whatsapp/send',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+state.settings.apiKey},body:JSON.stringify({message})});const d=await r.json();if(!r.ok)throw Error(d.error||'WhatsApp send failed');$('#whatsappMessage').value='';toast('WhatsApp message accepted by Meta')}catch(err){toast(err.message)}};
 $('#apiUrl').value=state.settings.apiUrl||'';$('#apiKey').value=state.settings.apiKey||'';
 
-function view(name){$$('.view').forEach(v=>v.classList.toggle('active',v.id===name+'View'));$$('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('#viewTitle').textContent=({chat:'Command centre',tasks:'Task approvals',memory:'Memory & notes',business:'Business desk',connections:'Connections & WhatsApp',files:'Files & exports'})[name];$('#sidebar').classList.remove('open')}
+function builderReady(){return !!(state.settings.apiUrl&&state.settings.apiKey)}
+async function builderRequest(path,method='GET',body){
+ if(!builderReady())throw Error('Connect the JARVIS API URL and owner key in Connections & WhatsApp first.');
+ const base=state.settings.apiUrl.replace(/\\/+$/,'');
+ const response=await fetch(base+path,{method,headers:{'content-type':'application/json','authorization':'Bearer '+state.settings.apiKey},body:body===undefined?undefined:JSON.stringify(body)});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw Error(data.error||'Builder API request failed ('+response.status+').');
+ return data;
+}
+function parseList(value){try{const x=JSON.parse(value||'[]');return Array.isArray(x)?x:[]}catch{return[]}}
+function renderBuilderTasks(items){
+ const el=$('#builderTaskList');
+ if(!items.length){el.innerHTML='<div class="empty">No Builder tasks yet. Create the first task above.</div>';return}
+ el.innerHTML=items.map(t=>{
+  const checks=parseList(t.checks_json),files=parseList(t.changed_files_json),risks=parseList(t.risks_json),blockers=parseList(t.blockers_json);
+  const report=[t.summary||'',files.length?'Changed files: '+files.join(', '):'',checks.length?'Checks:\n'+checks.map(x=>(x.result||'unknown').toUpperCase()+' — '+x.command).join('\n'):'',risks.length?'Risks: '+risks.join('; '):'',blockers.length?'Blockers: '+blockers.join('; '):''].filter(Boolean).join('\n\n');
+  const actions=(t.status==='pending_approval'?'<button class="send-btn" data-builder-action="approve" data-id="'+esc(t.id)+'">Approve task</button>':'')+(['pending_approval','approved','queued','blocked','failed'].includes(t.status)?'<button class="danger-btn" data-builder-action="cancel" data-id="'+esc(t.id)+'">Cancel</button>':'');
+  const pr=t.pull_request_url?'<a class="builder-task-link" href="'+esc(t.pull_request_url)+'" target="_blank" rel="noopener">Open draft pull request</a>':'';
+  return '<article class="panel-item"><div><h3>'+esc(t.title)+' <span class="builder-task-status">'+esc(String(t.status||'').toUpperCase())+'</span></h3><p>'+esc(t.objective||'')+'</p><div class="builder-task-meta">Created '+esc(new Date(t.created_at).toLocaleString())+(t.assigned_agent?' · Agent: '+esc(t.assigned_agent):'')+(t.branch_name?' · Branch: '+esc(t.branch_name):'')+'</div>'+(report?'<div class="builder-task-report">'+esc(report)+'</div>':'')+pr+'</div><div class="item-actions">'+actions+'</div></article>';
+ }).join('');
+ el.querySelectorAll('[data-builder-action]').forEach(b=>b.onclick=()=>builderAction(b.dataset.builderAction,b.dataset.id));
+}
+async function loadBuilderTasks(){
+ const status=$('#builderStatus');
+ if(!builderReady()){status.textContent='Connect the backend in Connections & WhatsApp first.';return}
+ status.textContent='Loading Builder tasks…';
+ try{const data=await builderRequest('/api/builder/tasks');renderBuilderTasks(data.items||[]);status.textContent='Connected · '+(data.items||[]).length+' development tasks'}
+ catch(e){status.textContent=e.message;$('#builderTaskList').innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
+}
+async function builderAction(action,id){
+ const status=$('#builderStatus');
+ try{await builderRequest('/api/builder/tasks/'+encodeURIComponent(id)+'/'+action,'POST',{});status.textContent=action==='approve'?'Task approved. JARVIS will claim it when the agent runner is active.':'Task cancelled.';await loadBuilderTasks()}
+ catch(e){status.textContent=e.message;toast(e.message)}
+}
+$('#builderForm').onsubmit=async e=>{
+ e.preventDefault();
+ const status=$('#builderStatus');
+ const list=id=>$('#'+id).value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const payload={
+  title:$('#builderTitle').value.trim(),
+  objective:$('#builderObjective').value.trim(),
+  scope:{include:list('builderInclude'),exclude:list('builderExclude')},
+  acceptance_criteria:list('builderAcceptance'),
+  required_checks:list('builderChecks'),
+  base_ref:$('#builderBase').value.trim()||'main'
+ };
+ try{const data=await builderRequest('/api/builder/tasks','POST',payload);status.textContent='Task created and waiting for your approval · '+data.task.id;e.target.reset();$('#builderInclude').value='builder-core/';$('#builderExclude').value='.github/workflows/';$('#builderChecks').value='node --check sam-worker/src/index.js\\npython builder-core/tests/check-schema.py';await loadBuilderTasks()}
+ catch(err){status.textContent=err.message;toast(err.message)}
+};
+$('#refreshBuilder').onclick=loadBuilderTasks;
+
+function view(name){$$('.view').forEach(v=>v.classList.toggle('active',v.id===name+'View'));$$('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('#viewTitle').textContent=({chat:'Command centre',tasks:'Task approvals',memory:'Memory & notes',business:'Business desk',connections:'Connections & WhatsApp',files:'Files & exports',builder:'JARVIS Builder'})[name];$('#sidebar').classList.remove('open');if(name==='builder')loadBuilderTasks()}
 $$('.nav').forEach(b=>b.onclick=()=>view(b.dataset.view));$('#menuBtn').onclick=()=>$('#sidebar').classList.toggle('open');$('#newChat').onclick=()=>{state.messages=[];save();renderChat();view('chat')};
 $('#composer').onsubmit=e=>{e.preventDefault();const p=$('#prompt');send(p.value);p.value=''};
 $$('.suggestion').forEach(b=>b.onclick=()=>send(b.dataset.prompt));
