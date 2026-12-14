@@ -24,7 +24,8 @@ async function builderEvent(env, taskId, actor, eventType, detail={}) {
     .bind(taskId,actor,eventType,JSON.stringify(detail)).run();
 }
 const parseArray = (value, max=30) => Array.isArray(value) ? value.filter(x=>typeof x==="string").slice(0,max) : [];
-async function builderApi(request, env, url) {
+async function builderApi(request, env, url, headers={}) {
+  const respond=(data,status=200)=>json(data,status,headers);
   if (!env.DB) return respond({error:"Builder Core database is not connected."},503);
   const path=url.pathname;
   if (path==="/api/builder/tasks" && request.method==="POST") {
@@ -95,7 +96,7 @@ async function builderApi(request, env, url) {
     if (pr) {
       let parsed; try { parsed=new URL(pr); } catch (_) { return respond({error:"Invalid pull request URL."},400); }
       const parts=parsed.pathname.split("/").filter(Boolean);
-      if (parsed.protocol!=="https:" || parsed.hostname!=="github.com" || parts.length!==4 || parts[2]!=="pull" || !/^\\d+$/.test(parts[3]))
+      if (parsed.protocol!=="https:" || parsed.hostname!=="github.com" || parts.length!==4 || parts[2]!=="pull" || !/^\d+$/.test(parts[3]))
         return respond({error:"pull_request_url must be a GitHub pull request URL."},400);
     }
     await env.DB.prepare("UPDATE builder_tasks SET status=?,summary=?,risks_json=?,blockers_json=?,branch_name=?,commit_sha=?,pull_request_url=?,updated_at=datetime('now'),completed_at=CASE WHEN ?='completed' THEN datetime('now') ELSE NULL END WHERE id=? AND status='running'")
