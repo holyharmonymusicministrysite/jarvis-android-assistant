@@ -108,7 +108,9 @@ async function handle(request: Request) {
   const headers = cors(request);
   const respond = (data: unknown, status = 200) => json(data, status, headers);
   const url = new URL(request.url);
-  const path = url.pathname.replace(/\/+$/, "") || "/";
+  let path = url.pathname.replace(/\/+$/, "") || "/";
+  const functionPrefix = "/functions/v1/jarvis-api";
+  if (path.startsWith(functionPrefix)) path = path.slice(functionPrefix.length) || "/";
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (path === "/health" && request.method === "GET") {
     try { databaseConfig(); return respond({ ok: true, service: "jarvis-supabase-api", database: true, ai: !!env("JARVIS_AI_URL"), provider: env("JARVIS_AI_URL") ? "configured" : "not_configured" }); }
@@ -204,6 +206,7 @@ async function handle(request: Request) {
       await event(id, task.assigned_agent || "builder-agent", "agent_report", { status, summary, risks, blockers, changed_files: changed, checks, branch, commit_sha: commit, pull_request_url: pr });
       return respond({ ok: true, id, status });
     }
+    if (path.startsWith("/api/whatsapp/")) return respond({ error: "WhatsApp sending is not part of this Supabase Builder Core migration. The legacy Cloudflare WhatsApp integration remains separate." }, 501);
     if (path === "/api/chat" && request.method === "POST") {
       const aiUrl = env("JARVIS_AI_URL");
       if (!aiUrl) return respond({ error: "Chat AI is not configured. Builder task management remains available." }, 503);
